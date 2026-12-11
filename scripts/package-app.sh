@@ -41,6 +41,28 @@ rm -rf target/runtime target/dist target/jar
 jlink --add-modules java.base,java.desktop --output target/runtime \
       --strip-debug --no-header-files --no-man-pages --compress=zip-9
 
+# 2.5 Windows 专用：CJK 应用名保护 + 探针
+#     根因（JPACKAGE_DEBUG 抓到的解析前 argv）：jpackage.exe 启动 stub 用系统
+#     ANSI 代码页（en-US runner 上是 cp1252）转换宽字符命令行，--name 手谈
+#     变成 ?? -> Invalid Application name: ??（mac 的 stub 走 UTF-8 所以没事）
+#       chcp 65001        控制台代码页切 UTF-8
+#       JAVA_TOOL_OPTIONS JVM 侧再声明一层 UTF-8
+#       ArgsProbe         万一再挂，日志直接看到名字在哪一层碎的
+if [ "$(uname -s)" != "Darwin" ]; then
+  chcp.com 65001 >/dev/null 2>&1 || true
+  export JAVA_TOOL_OPTIONS="-Dsun.jnu.encoding=UTF-8 -Dfile.encoding=UTF-8"
+  cat > target/ArgsProbe.java <<'EOF'
+public class ArgsProbe {
+    public static void main(String[] args) {
+        System.out.println("probe jnu=" + System.getProperty("sun.jnu.encoding"));
+        for (String a : args) System.out.println("probe ARG[" + a + "]");
+    }
+}
+EOF
+  javac -d target target/ArgsProbe.java
+  java -cp target ArgsProbe "$APP_NAME" || true
+fi
+
 # 3. 图标：mac 吃 .icns，Windows 吃 .ico（源在 tools/IconGen.java + tools/make-ico.py）
 if [ "$(uname -s)" = "Darwin" ]; then
   ICON="resources/shoutan.icns"

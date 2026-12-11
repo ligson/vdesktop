@@ -14,6 +14,11 @@
   Dock / Finder 不再是 JDK 默认图标
 
 ### Fixed
+- **Windows 上的 CJK 应用名**（`Invalid Application name: ??`）：v1.0.1 的
+  `JPACKAGE_DEBUG` 抓到解析前 argv，`--name 手谈` 被 jpackage 启动 stub 按系统
+  ANSI 代码页（cp1252）转成了 `??`。现在打包脚本 `chcp 65001` 切控制台 UTF-8 +
+  `JAVA_TOOL_OPTIONS` 再声明一层 UTF-8，并内置 Args 探针——万一再挂，
+  日志直接显示名字碎在哪一层
 - `.gitignore` 的 `*.png` 规则误伤 `docs/screenshot.png`（README 配图 404）
 
 ## [1.0.1] - 2026-12-12
