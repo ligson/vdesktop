@@ -41,8 +41,13 @@ if [ -n "${MVN_SETTINGS:-}" ]; then
 fi
 mvn -q "${MVN_ARGS[@]}"
 
-JAR=$(ls target/shoutan-*.jar 2>/dev/null | head -1)
+# 取本次构建的 jar：按版本号精确匹配（本地 target/ 会攒旧 jar，
+# ls | head -1 按字母序会抓错，比如 1.0.1 排在 1.0.3 前面）；
+# 匹配不上再退回最新的 shoutan-*.jar
+JAR="target/shoutan-${APP_VERSION}.jar"
+[ -f "$JAR" ] || JAR=$(ls -t target/shoutan-*.jar 2>/dev/null | head -1)
 [ -n "$JAR" ] || { echo "!! target/ 下没有 shoutan-*.jar"; exit 1; }
+echo "==> 打进包里的 jar: $JAR"
 
 # 2. jlink 精简运行时（Swing 只需要 java.desktop，依赖会自动带上）
 echo "==> jlink"

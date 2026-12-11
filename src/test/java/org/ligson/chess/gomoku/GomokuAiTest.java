@@ -1,8 +1,9 @@
-package org.ligson.chess.ai;
+package org.ligson.chess.gomoku;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.ligson.chess.model.Board;
+import org.ligson.chess.core.AiLevel;
+import org.ligson.chess.core.Profile;
 import org.ligson.chess.model.Stone;
 import org.ligson.chess.model.StoneColor;
 
@@ -10,21 +11,21 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class AiPlayerTest {
+class GomokuAiTest {
 
     /** 临时档案：开局库/区域偏好测试不被用户真档案里的历史条目干扰。 */
     @TempDir
     Path dir;
 
-    private AiPlayer ai(AiLevel level) {
-        return new AiPlayer(level, new Profile(dir.resolve("profile.properties")));
+    private GomokuAi ai(AiLevel level) {
+        return new GomokuAi(level, new Profile(dir.resolve("profile.properties")));
     }
 
     @Test
     void firstMoveOnEmptyBoardIsNearCenter() {
-        Board board = new Board();
+        GomokuEngine board = new GomokuEngine();
         Stone move = ai(AiLevel.INTERMEDIATE).nextMove(board, StoneColor.WHITE);
-        int center = Board.SIZE / 2;
+        int center = GomokuEngine.SIZE / 2;
         assertEquals(center, move.row());
         assertEquals(center, move.col());
     }
@@ -32,7 +33,7 @@ class AiPlayerTest {
     @Test
     void takesWinningMove() {
         // 白棋已有四连（横向 9,4..9,7），黑棋随便摆一个活三
-        Board board = new Board();
+        GomokuEngine board = new GomokuEngine();
         for (int i = 0; i < 4; i++) {
             board.place(StoneColor.WHITE, 9, 4 + i);
         }
@@ -48,7 +49,7 @@ class AiPlayerTest {
     @Test
     void blocksOpponentWinningMove() {
         // 黑棋四连（横向 9,4..9,7），白棋三个散子（不成线）—— 白必须堵 9,3 或 9,8
-        Board board = new Board();
+        GomokuEngine board = new GomokuEngine();
         board.place(StoneColor.WHITE, 2, 2);
         board.place(StoneColor.WHITE, 3, 4);
         board.place(StoneColor.WHITE, 4, 2);
@@ -64,7 +65,7 @@ class AiPlayerTest {
     @Test
     void beginnerStillTakesOwnWin() {
         // 初级也会吃自己的一步成五
-        Board board = new Board();
+        GomokuEngine board = new GomokuEngine();
         for (int i = 0; i < 4; i++) {
             board.place(StoneColor.WHITE, 9, 4 + i);
         }
@@ -77,7 +78,7 @@ class AiPlayerTest {
     @Test
     void advancedBlocksBlockedFour() {
         // 黑四连 9,4..9,7，右端 9,8 被白堵死，左端 9,3 开放 —— 高级必须堵 9,3
-        Board board = new Board();
+        GomokuEngine board = new GomokuEngine();
         board.place(StoneColor.BLACK, 9, 4);
         board.place(StoneColor.WHITE, 2, 2);
         board.place(StoneColor.BLACK, 9, 5);
@@ -94,27 +95,30 @@ class AiPlayerTest {
     @Test
     void advancedUsesOpeningBook() {
         Profile profile = new Profile(dir.resolve("profile.properties"));
-        profile.recordOpening(new Stone(StoneColor.BLACK, 9, 9), new Stone(StoneColor.WHITE, 9, 10));
-        profile.recordOpening(new Stone(StoneColor.BLACK, 9, 9), new Stone(StoneColor.WHITE, 9, 10));
-        Board board = new Board();
-        board.place(StoneColor.BLACK, 9, 9);
-        Stone move = new AiPlayer(AiLevel.ADVANCED, profile).nextMove(board, StoneColor.WHITE);
-        assertEquals(9, move.row());
-        assertEquals(10, move.col(), "应套用开局库应招, 实际: " + move);
+        profile.recordOpening(new Stone(StoneColor.BLACK, 7, 7), new Stone(StoneColor.WHITE, 7, 8));
+        profile.recordOpening(new Stone(StoneColor.BLACK, 7, 7), new Stone(StoneColor.WHITE, 7, 8));
+        GomokuEngine board = new GomokuEngine();
+        board.place(StoneColor.BLACK, 7, 7);
+        Stone move = new GomokuAi(AiLevel.ADVANCED, profile).nextMove(board, StoneColor.WHITE);
+        assertEquals(7, move.row());
+        assertEquals(8, move.col(), "应套用开局库应招, 实际: " + move);
     }
 
     @Test
     void aiVsAiGameEndsWithWinner() {
         // 冒烟测试：两个中级 AI 互打，应在一百多手内分出胜负
-        Board board = new Board();
-        AiPlayer blackAi = ai(AiLevel.INTERMEDIATE);
-        AiPlayer whiteAi = ai(AiLevel.INTERMEDIATE);
+        GomokuEngine board = new GomokuEngine();
+        GomokuAi blackAi = ai(AiLevel.INTERMEDIATE);
+        GomokuAi whiteAi = ai(AiLevel.INTERMEDIATE);
         StoneColor turn = StoneColor.BLACK;
         Stone last = null;
-        int limit = Board.SIZE * Board.SIZE;
+        int limit = GomokuEngine.SIZE * GomokuEngine.SIZE;
         int count = 0;
         while (count < limit) {
             last = turn == StoneColor.BLACK ? blackAi.nextMove(board, turn) : whiteAi.nextMove(board, turn);
+            assertNotNull(last);
+            board.place(turn, last.row(), last.col());   // AI 只选不落，颜色由宿主补
+            last = new Stone(turn, last.row(), last.col());
             count++;
             if (!board.winningLine(last).isEmpty()) {
                 break;
@@ -122,22 +126,22 @@ class AiPlayerTest {
             turn = turn.opposite();
         }
         assertTrue(count < limit, "AI 自对弈应在棋盘下满前结束");
-        assertNotNull(last);
         assertFalse(board.winningLine(last).isEmpty(), "对局应以五连结束, 共 " + count + " 手");
     }
 
     @Test
     void advancedVsIntermediateSmoke() {
         // 冒烟测试：高级搜索不崩、落子合法，40 手内收场（不强制胜负）
-        Board board = new Board();
-        AiPlayer blackAi = ai(AiLevel.ADVANCED);
-        AiPlayer whiteAi = ai(AiLevel.INTERMEDIATE);
+        GomokuEngine board = new GomokuEngine();
+        GomokuAi blackAi = ai(AiLevel.ADVANCED);
+        GomokuAi whiteAi = ai(AiLevel.INTERMEDIATE);
         StoneColor turn = StoneColor.BLACK;
         int count = 0;
         while (count < 40) {
             Stone last = turn == StoneColor.BLACK ? blackAi.nextMove(board, turn) : whiteAi.nextMove(board, turn);
             assertNotNull(last);
             assertTrue(board.inBounds(last.row(), last.col()));
+            board.place(turn, last.row(), last.col());
             count++;
             if (!board.winningLine(last).isEmpty()) {
                 break;

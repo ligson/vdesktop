@@ -1,0 +1,162 @@
+package org.ligson.chess.ui;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.ligson.chess.core.Profile;
+import org.ligson.chess.core.SavedSession;
+import org.ligson.chess.core.SessionStore;
+import org.ligson.chess.go.GoGame;
+import org.ligson.chess.gomoku.GomokuGame;
+
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * 应用壳测试：大厅按钮进棋种、切换棋种 + 保存询问（注入 SavePrompt，不弹真对话框）、
+ * 继续恢复、终局离场不问。
+ */
+class AppTest {
+
+    @TempDir
+    Path dir;
+
+    private SessionStore store;
+    private App app;
+    private SavePrompt.Choice promptChoice = SavePrompt.Choice.SAVE;
+    private GameHostPanel askedPanel;
+
+    private App newApp() {
+        store = new SessionStore(dir.resolve("sessions"));
+        app = new App(List.of(new GomokuGame(), new GoGame()),
+                Map.of("gomoku", new Profile(dir.resolve("gomoku.properties")),
+                        "go", new Profile(dir.resolve("go.properties"))),
+                store, panel -> {
+                    askedPanel = panel;
+                    return promptChoice;
+                });
+        app.toLobby();
+        return app;
+    }
+
+    /** 大厅卡片按钮中心：第 0 张卡（五子棋）y=225，第 1 张卡（围棋）y=399；左新开局/右继续。 */
+    private static final int GOMOKU_NEW = 454, GOMOKU_CONT = 610, CARD_Y_GOMOKU = 225;
+    private static final int GO_NEW = 454, GO_CONT = 610, CARD_Y_GO = 399;
+
+    private void click(int x, int y) {
+        app.lobby().dispatchEvent(new MouseEvent(app.lobby(), MouseEvent.MOUSE_RELEASED,
+                System.currentTimeMillis(), InputEvent.BUTTON1_MASK, x, y, 1, false));
+    }
+
+    private void clickPanel(GameHostPanel panel, int x, int y) {
+        panel.dispatchEvent(new MouseEvent(panel, MouseEvent.MOUSE_RELEASED,
+                System.currentTimeMillis(), InputEvent.BUTTON1_MASK, x, y, 1, false));
+    }
+
+    private GomokuPanel startGomoku() {
+        click(GOMOKU_NEW, CARD_Y_GOMOKU);
+        GomokuPanel panel = (GomokuPanel) app.currentPanel();
+        clickPanel(panel, 274, 204);   // 初级
+        return panel;
+    }
+
+    private GoPanel startGo() {
+        click(GO_NEW, CARD_Y_GO);
+        GoPanel panel = (GoPanel) app.currentPanel();
+        clickPanel(panel, 338, 268);   // 初级
+        return panel;
+    }
+
+    @Test
+    void lobbyNewGameEntersChooser() {
+        newApp();
+        click(GOMOKU_NEW, CARD_Y_GOMOKU);
+        assertNotNull(app.currentPanel());
+        assertEquals("gomoku", app.currentPanel().game().id());
+        assertEquals(GameHostPanel.Phase.CHOOSING, app.currentPanel().phase());
+    }
+
+    @Test
+    void lobbyContinueWithoutSessionDoesNothing() {
+        newApp();
+        click(GO_CONT, CARD_Y_GO);
+        assertNull(app.currentPanel(), "无存档点继续应该没反应");
+    }
+
+    @Test
+    void lobbyContinueOpensSavedSession() {
+        newApp();
+        store.save(new SavedSession("go", "BEGINNER", List.of("9.9", "9.10"), 1L));
+        click(GO_CONT, CARD_Y_GO);
+        GoPanel panel = (GoPanel) app.currentPanel();
+        assertEquals(GameHostPanel.Phase.PLAYING, panel.phase());
+        assertEquals(org.ligson.chess.core.AiLevel.BEGINNER, panel.currentLevel());
+        assertEquals(2, panel.engine().moveCount());
+    }
+
+    @Test
+    void switchBetweenGamesWithSave() {
+        newApp();
+        // 五子棋玩两手 -> 回大厅（保存）
+        GomokuPanel gomoku = startGomoku();
+        clickPanel(gomoku, 274, 274);
+        assertEquals(2, gomoku.engine().moveCount());
+        gomoku.leaveToLobby();
+        assertSame(gomoku, askedPanel);
+        assertNull(app.currentPanel());
+        assertEquals(2, store.load("gomoku").tokens().size());
+
+        // 进围棋玩两手 -> 回大厅（保存）
+        GoPanel go = startGo();
+        clickPanel(go, 338, 338);
+        go.leaveToLobby();
+        assertEquals(2, store.load("go").tokens().size());
+
+        // 五子棋那份还在，恢复后接着玩
+        app.enterGame("gomoku", store.load("gomoku"));
+        GomokuPanel resumed = (GomokuPanel) app.currentPanel();
+        assertEquals(GameHostPanel.Phase.PLAYING, resumed.phase());
+        assertEquals(2, resumed.engine().moveCount());
+        assertEquals(org.ligson.chess.model.StoneColor.BLACK, resumed.engine().currentTurn());
+    }
+
+    @Test
+    void leavePromptStayKeepsPlaying() {
+        newApp();
+        promptChoice = SavePrompt.Choice.STAY;
+        GomokuPanel panel = startGomoku();
+        clickPanel(panel, 274, 274);
+        panel.leaveToLobby();
+        assertSame(panel, app.currentPanel(), "选留下应还在棋盘上");
+        assertNull(store.load("gomoku"), "留下不该写存档");
+    }
+
+    @Test
+    void leavePromptDiscardDropsSession() {
+        newApp();
+        // 先存一份旧进度
+        store.save(new SavedSession("gomoku", "BEGINNER", List.of("7.7"), 1L));
+        promptChoice = SavePrompt.Choice.DISCARD;
+        GomokuPanel panel = startGomoku();   // startGame 已作废旧档
+        clickPanel(panel, 274, 274);
+        panel.leaveToLobby();
+        assertNull(app.currentPanel());
+        assertNull(store.load("gomoku"), "不保存离开应删掉存档");
+    }
+
+    @Test
+    void gameOverLeaveDoesNotAsk() {
+        newApp();
+        GoPanel panel = startGo();
+        clickPanel(panel, 610, 654);   // pass 按钮 -> AI 也 pass -> 终局
+        assertTrue(panel.gameOver());
+        panel.leaveToLobby();
+        assertNull(askedPanel, "终局离场不该问保存");
+        assertNull(app.currentPanel());
+        assertNull(store.load("go"));
+    }
+}

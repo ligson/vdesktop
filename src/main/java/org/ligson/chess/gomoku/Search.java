@@ -1,7 +1,6 @@
-package org.ligson.chess.ai;
+package org.ligson.chess.gomoku;
 
 import org.ligson.chess.model.Axis;
-import org.ligson.chess.model.Board;
 import org.ligson.chess.model.Stone;
 import org.ligson.chess.model.StoneColor;
 
@@ -33,9 +32,9 @@ public final class Search {
     }
 
     /**
-     * 在已排序的候选点上搜出最佳落点（调用方负责落子/悔子？不——本方法直接落子并返回落下的棋子）。
+     * 在已排序的候选点上搜出最佳落点（只选不落，落子由调用方做）。
      */
-    public Stone bestMove(Board board, StoneColor color, List<Stone> ordered) {
+    public Stone bestMove(GomokuEngine board, StoneColor color, List<Stone> ordered) {
         nodes = 0;
         Stone best = ordered.get(0);
         int bestValue = Integer.MIN_VALUE;
@@ -60,10 +59,10 @@ public final class Search {
                 alpha = value;
             }
         }
-        return board.place(color, best.row(), best.col());
+        return best;
     }
 
-    private int negamax(Board board, StoneColor color, int depth, int alpha, int beta) {
+    private int negamax(GomokuEngine board, StoneColor color, int depth, int alpha, int beta) {
         if (depth == 0 || nodes > NODE_CAP) {
             return evaluate(board, color);
         }
@@ -95,11 +94,11 @@ public final class Search {
     /**
      * 搜索内部用的候选点：半径 2 内空点，按"己方+对方棋形分"粗排取前 K。
      */
-    private List<Stone> orderedCandidates(Board board, StoneColor color) {
-        List<Stone> cands = AiPlayer.candidates(board);
+    private List<Stone> orderedCandidates(GomokuEngine board, StoneColor color) {
+        List<Stone> cands = GomokuAi.candidates(board);
         List<Scored> scored = new ArrayList<>(cands.size());
         for (Stone c : cands) {
-            int s = AiPlayer.shapeScore(board, c, color) + AiPlayer.shapeScore(board, c, color.opposite());
+            int s = GomokuAi.shapeScore(board, c, color) + GomokuAi.shapeScore(board, c, color.opposite());
             scored.add(new Scored(c, s));
         }
         scored.sort(Comparator.comparingInt(Scored::weight).reversed());
@@ -114,19 +113,20 @@ public final class Search {
      * 整盘评估（相对 color 视角）：沿四个轴向滑 5 格窗，
      * 窗内无对方子按己方子数加分，无己方子按对方子数减分（防守略打折）。
      */
-    static int evaluate(Board board, StoneColor color) {
+    static int evaluate(GomokuEngine board, StoneColor color) {
         int score = 0;
+        int n = board.size();
         for (Axis axis : Axis.values()) {
-            for (int r = 0; r < Board.SIZE; r++) {
-                for (int c = 0; c < Board.SIZE; c++) {
+            for (int r = 0; r < n; r++) {
+                for (int c = 0; c < n; c++) {
                     // 只从线起点开始滑窗
                     if (board.inBounds(r - axis.dRow(), c - axis.dCol())) {
                         continue;
                     }
-                    int rr = r;
-                    int cc = c;
                     // 先数这条线有多长
                     int len = 0;
+                    int rr = r;
+                    int cc = c;
                     while (board.inBounds(rr, cc)) {
                         len++;
                         rr += axis.dRow();

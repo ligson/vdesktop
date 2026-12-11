@@ -1,4 +1,4 @@
-package org.ligson.chess.ai;
+package org.ligson.chess.core;
 
 /**
  * AI 难度。

@@ -1,7 +1,7 @@
-package org.ligson.chess.ai;
+package org.ligson.chess.core;
 
+import org.ligson.chess.gomoku.GomokuEngine;
 import org.ligson.chess.model.Axis;
-import org.ligson.chess.model.Board;
 import org.ligson.chess.model.Stone;
 import org.ligson.chess.model.StoneColor;
 
@@ -14,10 +14,11 @@ import java.util.Properties;
 
 /**
  * 高级 AI 的"进化画像"：统计人类的下棋习惯，持久化到磁盘，跨局修正 AI 的评估。
+ * 每种棋一份档案文件（键结构相同，棋盘大小作为参数传入）。
  *
  * 记录的内容：
  * - 区域偏好：人类每手落在 3x3 九宫格的哪个区；
- * - 轴向偏好：人类每手沿哪个轴向连子（横/竖/两斜）；
+ * - 轴向偏好（五子棋）：人类每手沿哪个轴向连子（横/竖/两斜）；
  * - 对局战绩：胜/负/平 -> 自适应防守权重；
  * - 开局库：人类首手 -> AI 应招的历史计数。
  *
@@ -39,20 +40,30 @@ public class Profile {
     private final Path file;
     private final Properties props = new Properties();
 
+    /** 默认：~/.shoutan/gomoku-profile.properties，首跑时迁移老档案 ~/.gomoku/ai-profile.properties。 */
     public Profile() {
-        this(Path.of(System.getProperty("user.home"), ".gomoku", "ai-profile.properties"));
+        this(Path.of(System.getProperty("user.home"), ".shoutan", "gomoku-profile.properties"),
+                Path.of(System.getProperty("user.home"), ".gomoku", "ai-profile.properties"));
     }
 
     public Profile(Path file) {
-        this.file = file;
-        load();
+        this(file, null);
     }
 
-    private void load() {
-        if (file == null || !Files.exists(file)) {
-            return;
+    /**
+     * @param legacy 老档案路径（文件不存在时回退读取，仅一次性兼容）
+     */
+    public Profile(Path file, Path legacy) {
+        this.file = file;
+        if (Files.exists(file)) {
+            load(file);
+        } else if (legacy != null && Files.exists(legacy)) {
+            load(legacy);
         }
-        try (InputStream in = Files.newInputStream(file)) {
+    }
+
+    private void load(Path path) {
+        try (InputStream in = Files.newInputStream(path)) {
             props.load(in);
         } catch (IOException e) {
             // 画像损坏就当新的
@@ -66,7 +77,7 @@ public class Profile {
         try {
             Files.createDirectories(file.getParent());
             try (OutputStream out = Files.newOutputStream(file)) {
-                props.store(out, "Gomoku AI profile - evolved from human play");
+                props.store(out, "ShouTan AI profile - evolved from human play");
             }
         } catch (IOException e) {
             // 写不进去就算了
@@ -78,11 +89,10 @@ public class Profile {
     // ------------------------------------------------------------------
 
     /**
-     * 记录人类一手：区域计数 + 轴向计数（该手沿某轴向已有 >=2 连时计入该轴）。
+     * 记录人类一手（五子棋）：区域计数 + 轴向计数（该手沿某轴向已有 >=2 连时计入该轴）。
      */
-    public void recordHumanMove(Board board, Stone s) {
-        int z = zone(s.row(), s.col());
-        inc("zone." + z);
+    public void recordHumanMove(GomokuEngine board, Stone s) {
+        recordZone(board.size(), s);
         int bestAxis = -1;
         int bestRun = 1;
         for (Axis axis : Axis.values()) {
@@ -99,7 +109,14 @@ public class Profile {
         }
     }
 
-    private int countDir(Board board, Stone s, int dRow, int dCol) {
+    /**
+     * 记录人类一手（通用）：只记区域偏好，围棋用。
+     */
+    public void recordZone(int boardSize, Stone s) {
+        inc("zone." + zone(boardSize, s.row(), s.col()));
+    }
+
+    private int countDir(GomokuEngine board, Stone s, int dRow, int dCol) {
         int n = 0;
         int r = s.row() + dRow;
         int c = s.col() + dCol;
@@ -120,7 +137,7 @@ public class Profile {
     }
 
     /**
-     * 记录一局结果：winner 为 null 表示平局。
+     * 记录一局结果：winner 为 null 表示平局/和局。
      */
     public void recordResult(StoneColor winner) {
         inc(KEY_GAMES);
@@ -164,8 +181,9 @@ public class Profile {
         return (double) humanWins() / g;
     }
 
-    public int zone(int row, int col) {
-        return (row / 7) * 3 + (col / 7);
+    /** 3x3 九宫格区号（行主序），区域划分随棋盘大小自适应。 */
+    public int zone(int boardSize, int row, int col) {
+        return (row * 3 / boardSize) * 3 + (col * 3 / boardSize);
     }
 
     public int zoneCount(int zone) {
@@ -183,16 +201,17 @@ public class Profile {
     /**
      * 区域亲和度 0..1：人类在该区域的落子占比。
      */
-    public double zoneAffinity(int zone) {
+    public double zoneAffinity(int boardSize, int zone) {
         int total = humanMoveCount();
         return total == 0 ? 0 : (double) zoneCount(zone) / total;
     }
 
     /**
-     * 区域亲和度 -> 候选点加分（上限 4000，低于活三、高于眠三，只影响势均力敌时的取舍）。
+     * 区域亲和度 -> 候选点加分（五子棋上限 4000，低于活三、高于眠三，
+     * 只影响势均力敌时的取舍；围棋候选排序同理量级）。
      */
-    public int zoneBonus(int row, int col) {
-        return (int) Math.round(zoneAffinity(zone(row, col)) * 4000);
+    public int zoneBonus(int boardSize, int row, int col) {
+        return (int) Math.round(zoneAffinity(boardSize, zone(boardSize, row, col)) * 4000);
     }
 
     public int axisCount(int axis) {
