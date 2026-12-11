@@ -1,12 +1,15 @@
 package org.ligson.chess.ui;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.ligson.chess.ai.AiLevel;
+import org.ligson.chess.ai.Profile;
 import org.ligson.chess.model.Board;
 import org.ligson.chess.model.Stone;
 import org.ligson.chess.model.StoneColor;
 
 import java.awt.Graphics2D;
+import java.nio.file.Path;
 import java.awt.event.InputEvent;
 import java.awt.image.BufferedImage;
 import java.awt.event.KeyListener;
@@ -21,8 +24,19 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class GamePanelTest {
 
+    /** 每个测试方法一个临时档案，不污染用户 ~/.gomoku（也不被它污染）。 */
+    @TempDir
+    Path dir;
+
+    private GamePanel newPanel() {
+        return new GamePanel(new Profile(dir.resolve("profile.properties")));
+    }
+
     /** 三个难度按钮的中心点（与 GamePanel 的按钮几何一致）。 */
     private static final int[][] BUTTON_CENTERS = {{338, 268}, {338, 338}, {338, 408}};
+
+    /** 终局覆盖层两个按钮（再来一局 / 换难度）的中心点。 */
+    private static final int[][] OVER_BUTTON_CENTERS = {{338, 344}, {338, 408}};
 
     private static Board boardOf(GamePanel panel) throws Exception {
         Field f = GamePanel.class.getDeclaredField("board");
@@ -53,9 +67,20 @@ class GamePanelTest {
         click(panel, BUTTON_CENTERS[levelIndex][0], BUTTON_CENTERS[levelIndex][1]);
     }
 
+    /**
+     * 下一局终局：初级 AI 进攻贪心不堵棋，人类在 A 列（第 4~8 行）连五获胜。
+     */
+    private void playToWin(GamePanel panel) throws Exception {
+        start(panel, 0);
+        for (int row = 3; row <= 7; row++) {
+            click(panel, 50, 50 + row * 32);
+        }
+        assertTrue(panel.gameOver(), "连五后应进入终局");
+    }
+
     @Test
     void chooserStartsGame() throws Exception {
-        GamePanel panel = new GamePanel();
+        GamePanel panel = newPanel();
         Board board = boardOf(panel);
         assertEquals(GamePanel.Phase.CHOOSING, panel.phase());
         assertNull(panel.currentLevel());
@@ -76,14 +101,14 @@ class GamePanelTest {
 
     @Test
     void advancedChooserPicksAdvanced() throws Exception {
-        GamePanel panel = new GamePanel();
+        GamePanel panel = newPanel();
         start(panel, 2);
         assertEquals(AiLevel.ADVANCED, panel.currentLevel());
     }
 
     @Test
     void humanClickPlacesStoneAndAiResponds() throws Exception {
-        GamePanel panel = new GamePanel();
+        GamePanel panel = newPanel();
         Board board = boardOf(panel);
         start(panel, 1);
 
@@ -104,7 +129,7 @@ class GamePanelTest {
     @Test
     void clickSlightlyOffCenterStillPlaces() throws Exception {
         // 偏差 (15,15)，距离 21.2 > 旧的 CELL/2 容差，但仍在 (9,9) 的格内
-        GamePanel panel = new GamePanel();
+        GamePanel panel = newPanel();
         Board board = boardOf(panel);
         start(panel, 0);
         click(panel, 353, 353);
@@ -116,7 +141,7 @@ class GamePanelTest {
 
     @Test
     void clickOffBoardDoesNothing() throws Exception {
-        GamePanel panel = new GamePanel();
+        GamePanel panel = newPanel();
         Board board = boardOf(panel);
         start(panel, 0);
         click(panel, 5, 5);   // 留白区域
@@ -126,7 +151,7 @@ class GamePanelTest {
 
     @Test
     void clickOnOccupiedPointDoesNothing() throws Exception {
-        GamePanel panel = new GamePanel();
+        GamePanel panel = newPanel();
         Board board = boardOf(panel);
         start(panel, 0);
         click(panel, 338, 338);
@@ -138,7 +163,7 @@ class GamePanelTest {
     @Test
     void paintsInBothPhases() throws Exception {
         // 回归：选择层阶段 level 为 null，paint 不能 NPE
-        GamePanel panel = new GamePanel();
+        GamePanel panel = newPanel();
         panel.setSize(708, 708);
         BufferedImage img = new BufferedImage(708, 708, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
@@ -149,8 +174,56 @@ class GamePanelTest {
     }
 
     @Test
+    void overOverlayRematchRestartsSameLevel() throws Exception {
+        GamePanel panel = newPanel();
+        Board board = boardOf(panel);
+        playToWin(panel);
+        assertTrue(panel.gameOver());
+
+        click(panel, OVER_BUTTON_CENTERS[0][0], OVER_BUTTON_CENTERS[0][1]);   // 再来一局
+        assertEquals(GamePanel.Phase.PLAYING, panel.phase());
+        assertEquals(AiLevel.BEGINNER, panel.currentLevel());
+        assertEquals(0, board.moveCount());
+        assertFalse(panel.gameOver());
+    }
+
+    @Test
+    void overOverlayChangeDifficultyGoesBackToChooser() throws Exception {
+        GamePanel panel = newPanel();
+        Board board = boardOf(panel);
+        playToWin(panel);
+
+        click(panel, OVER_BUTTON_CENTERS[1][0], OVER_BUTTON_CENTERS[1][1]);   // 换难度
+        assertEquals(GamePanel.Phase.CHOOSING, panel.phase());
+        assertEquals(0, board.moveCount());
+    }
+
+    @Test
+    void rKeyRematchesAfterGameOver() throws Exception {
+        GamePanel panel = newPanel();
+        Board board = boardOf(panel);
+        playToWin(panel);
+
+        key(panel, KeyEvent.VK_R);
+        assertEquals(GamePanel.Phase.PLAYING, panel.phase());
+        assertEquals(AiLevel.BEGINNER, panel.currentLevel());
+        assertEquals(0, board.moveCount());
+    }
+
+    @Test
+    void paintsInOverPhase() throws Exception {
+        GamePanel panel = newPanel();
+        panel.setSize(708, 708);
+        playToWin(panel);
+        BufferedImage img = new BufferedImage(708, 708, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        panel.paint(g);
+        g.dispose();
+    }
+
+    @Test
     void f1GoesBackToChooser() throws Exception {
-        GamePanel panel = new GamePanel();
+        GamePanel panel = newPanel();
         Board board = boardOf(panel);
         start(panel, 1);
         click(panel, 338, 338);

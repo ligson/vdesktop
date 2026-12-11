@@ -1,16 +1,23 @@
 package org.ligson.chess.ai;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.ligson.chess.model.Board;
 import org.ligson.chess.model.Stone;
 import org.ligson.chess.model.StoneColor;
+
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class AiPlayerTest {
 
+    /** 临时档案：开局库/区域偏好测试不被用户真档案里的历史条目干扰。 */
+    @TempDir
+    Path dir;
+
     private AiPlayer ai(AiLevel level) {
-        return new AiPlayer(level, new Profile());
+        return new AiPlayer(level, new Profile(dir.resolve("profile.properties")));
     }
 
     @Test
@@ -86,7 +93,7 @@ class AiPlayerTest {
 
     @Test
     void advancedUsesOpeningBook() {
-        Profile profile = new Profile();
+        Profile profile = new Profile(dir.resolve("profile.properties"));
         profile.recordOpening(new Stone(StoneColor.BLACK, 9, 9), new Stone(StoneColor.WHITE, 9, 10));
         profile.recordOpening(new Stone(StoneColor.BLACK, 9, 9), new Stone(StoneColor.WHITE, 9, 10));
         Board board = new Board();
