@@ -6,15 +6,18 @@
 
 1. **版本号加一**：`pom.xml` 里项目版本的**最后一段 +1**
    （`1.0.0` → `1.0.1` → `1.0.2` …；大改造才动中间段）；
-2. **提交**：把改动（含版本号）commit 到 `master`；
-3. **打 tag**：`git tag v<版本>`（如 `v1.0.1`）；
-4. **推送**：`git push origin master && git push origin v<版本>`。
+2. **写 Changelog**：在根目录 `CHANGELOG.md` 顶部（格式说明之后）新增一段
+   `## [x.y.z] - YYYY-MM-DD`，写下本次的变更内容（Changed / Added / Fixed）——
+   这段会原样成为 GitHub Release 的说明正文；
+3. **提交**：把改动（含版本号 + CHANGELOG）commit 到 `master`；
+4. **打 tag**：`git tag v<版本>`（如 `v1.0.1`）；
+5. **推送**：`git push origin master && git push origin v<版本>`。
 
 推 tag 即触发 `.github/workflows/release.yml`，两个平台并行打包，
 产物上传到以该 tag 命名的 GitHub Release，用户直接下载安装。
 
 ```bash
-# 一条龙（假设 1.0.0 -> 1.0.1）
+# 一条龙（假设 1.0.0 -> 1.0.1），CHANGELOG.md 手工/由 Claude 写好
 sed -i '' 's|<version>1.0.0</version>|<version>1.0.1</version>|' pom.xml   # macOS sed
 git commit -am "release v1.0.1"
 git tag v1.0.1
@@ -29,23 +32,25 @@ git push origin master && git push origin v1.0.1
 
 | 平台 | runner | jpackage 类型 | 产物 |
 |------|--------|--------------|------|
-| macOS (arm64) | macos-latest | `dmg` | `五子棋-<版本>.dmg` |
-| Windows (x64) | windows-latest | `exe` | `五子棋-<版本>.exe`（Inno Setup，choco 现装） |
+| macOS (arm64) | macos-latest | `dmg` | `手谈-<版本>.dmg` |
+| Windows (x64) | windows-latest | `exe` | `手谈-<版本>.exe`（Inno Setup） |
 
 每个 job：checkout → Temurin JDK 21 → `scripts/package-app.sh <类型>`
-（jlink 裁运行时 + jpackage 打包）→ `softprops/action-gh-release@v2`
-上传 `target/dist/*` 到 Release 并自动生成 release notes。
+（jlink 裁运行时 + jpackage 打包）→ 从 `CHANGELOG.md` 截取本版本段落作正文 →
+`softprops/action-gh-release@v2` 上传 `target/dist/*` 到 Release。
 
 ## 本地手动打包
 
 ```bash
-./scripts/package-app.sh          # target/dist/五子棋.app（本机双击即玩）
+./scripts/package-app.sh          # target/dist/手谈.app（本机双击即玩）
 ./scripts/package-app.sh dmg      # .dmg
 ./scripts/package-app.sh exe      # .exe（需在 Windows 上）
 MVN_SETTINGS=/path/settings.xml ./scripts/package-app.sh   # 公司 maven 镜像慢时
 ```
 
 版本号：脚本优先读环境变量 `APP_VERSION`（workflow 传 tag），否则读 pom。
+排障：脚本已 `export JPACKAGE_DEBUG=true`，jpackage 报 `Invalid Option` 之类
+的错时，日志开头会打印解析前的完整参数列表，对着找惹祸的 token 即可。
 
 ## 给用户的话（Release 说明里可提）
 

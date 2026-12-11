@@ -5,12 +5,12 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>org.ligson</groupId>
-    <artifactId>gomoku</artifactId>
-    <version>1.0.0</version>
+    <artifactId>shoutan</artifactId>
+    <version>1.0.1</version>
     <packaging>jar</packaging>
 
-    <name>gomoku</name>
-    <description>五子棋 - 人机对战 (Swing + JDK 21)</description>
+    <name>shoutan</name>
+    <description>手谈 - 棋类对弈合集 (Swing + JDK 21) · 当前收录: 五子棋人机对战</description>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -22,7 +22,7 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <version>5.10.2</version>
+            <version>6.1.3</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -32,22 +32,22 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
+                <version>3.16.0</version>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.2.5</version>
+                <version>3.6.1</version>
             </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
-                <version>3.2.0</version>
+                <version>3.8.0</version>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
-                <version>3.4.1</version>
+                <version>3.5.1</version>
                 <configuration>
                     <archive>
                         <manifest>

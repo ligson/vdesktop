@@ -40,10 +40,22 @@ jobs:
           APP_VERSION: ${{ github.ref_name }}   # 脚本里会去掉前缀 v
         run: ./scripts/package-app.sh ${{ matrix.pkg }}
 
+      # Release 说明正文 = CHANGELOG.md 里本版本的段落
+      - name: Extract changelog entry
+        shell: bash
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v hdr="## [$ver]" '
+            index($0, hdr) == 1 { grab = 1; next }
+            grab && /^## \[/    { exit }
+            grab                { print }
+          ' CHANGELOG.md > release-body.md
+
       - name: Publish to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: target/dist/*
+          body_path: release-body.md
           # 带 - 的标签（如 v1.0.1-rc1）标记为预发布
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
