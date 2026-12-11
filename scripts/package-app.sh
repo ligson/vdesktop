@@ -16,8 +16,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_NAME="手谈"
 TYPE="${1:-app-image}"
+
+# 应用名：mac 的 JLI stub 按 UTF-8 解命令行，中文名直接过；
+# Windows 的 stub 按系统 ANSI 代码页（cp1252）转宽字符命令行，手谈 会变 ??
+# （v1.0.2 的 Args 探针实锤：java.exe 自己收到的就是 ??，chcp/JTO 都救不了）。
+# 所以 Windows 只给 jpackage ASCII 名，打完包再把安装包文件名改回中文。
+if [ "$(uname -s)" = "Darwin" ]; then
+  APP_NAME="手谈"
+else
+  APP_NAME="shoutan"
+fi
 
 # 版本号：环境变量优先（发版 workflow 传 tag），否则读 pom 里的项目版本
 APP_VERSION="${APP_VERSION:-$(sed -n 's/.*<version>\(.*\)<\/version>.*/\1/p' pom.xml | head -1)}"
@@ -94,6 +103,15 @@ jpackage \
   --icon "$ICON" \
   --runtime-image "$PWD/target/runtime" \
   --dest "$PWD/target/dist"
+
+# 5. Windows：安装包文件名改回品牌名（安装后的开始菜单/目录仍是 shoutan，
+#    中文名只活在 release 资产名上——stub 只认 ASCII 是它的上限）
+if [ "$(uname -s)" != "Darwin" ]; then
+  for f in target/dist/shoutan-*.exe target/dist/shoutan-*.msi; do
+    [ -e "$f" ] || continue
+    mv "$f" "target/dist/手谈-${f#target/dist/shoutan-}"
+  done
+fi
 
 echo
 echo "打包完成："

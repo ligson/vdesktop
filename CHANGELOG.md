@@ -5,6 +5,24 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.3] - 2026-12-12
+
+### Added
+- **终局覆盖层**：对局结束弹出居中卡片（黑棋胜 / 白棋胜 / 平局 + 手数），
+  点 **再来一局**（同难度重开）或 **换难度**；`R` / `Enter` 同快捷键重开，
+  连线红圈在纱幕下仍隐约可见
+- 测试密闭化：`GamePanel` 增加包级构造器注入 `Profile`，`GamePanelTest` /
+  `AiPlayerTest` 改用 `@TempDir` 临时档案
+
+### Fixed
+- **Windows CJK 应用名（终修）**：v1.0.2 的 Args 探针实锤 `??` 碎在 JLI 启动
+  stub 层——Windows 的 stub 按系统 ANSI 代码页（cp1252）转宽字符命令行，
+  `java.exe` 自己收到的就是 `??`，`chcp` / `JAVA_TOOL_OPTIONS` 都够不着。
+  现在 Windows 给 jpackage ASCII 名 `shoutan`，打包后安装包文件名改回
+  `手谈-<版本>.exe`；mac 的 stub 走 UTF-8，不受影响继续叫 `手谈`
+- 测试不再双向污染用户真档案 `~/.gomoku`：UI 测试的开局记录与 AiPlayerTest
+  的开局库读取此前共用一份，残留的高计数开局条目会顶掉测试刚记的应招
+
 ## [1.0.2] - 2026-12-12
 
 ### Added

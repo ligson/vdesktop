@@ -35,6 +35,10 @@ git push origin master && git push origin v1.0.1
 | macOS (arm64) | macos-latest | `dmg` | `手谈-<版本>.dmg` |
 | Windows (x64) | windows-latest | `exe` | `手谈-<版本>.exe`（Inno Setup） |
 
+Windows 的 `--name` 只能给 ASCII `shoutan`（JLI stub 按 cp1252 解命令行，
+中文变 `??`），脚本打完包把安装包文件名改回 `手谈-` 前缀；
+安装后的开始菜单/目录名仍是 `shoutan`。
+
 每个 job：checkout → Temurin JDK 21 → `scripts/package-app.sh <类型>`
 （jlink 裁运行时 + jpackage 打包）→ 从 `CHANGELOG.md` 截取本版本段落作正文 →
 `softprops/action-gh-release@v2` 上传 `target/dist/*` 到 Release。
