@@ -5,6 +5,17 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.2] - 2026-12-12
+
+### Added
+- **应用图标**：Java2D 矢量生成（`tools/IconGen.java`）——木纹棋盘圆角方底 +
+  黑白双子对角咬合 + 朱印「手」；macOS `.icns`（10 尺寸）/ Windows `.ico`（7 尺寸）
+  全套产出（`tools/make-ico.py`），jpackage `--icon` 双平台生效，
+  Dock / Finder 不再是 JDK 默认图标
+
+### Fixed
+- `.gitignore` 的 `*.png` 规则误伤 `docs/screenshot.png`（README 配图 404）
+
 ## [1.0.1] - 2026-12-12
 
 ### Changed
