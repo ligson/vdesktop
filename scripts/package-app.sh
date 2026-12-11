@@ -87,22 +87,33 @@ mkdir -p target/jar
 cp "$JAR" target/jar/
 echo "==> jpackage"
 # Windows 专用保险：
-#   MSYS2_ARG_CONV_EXCL  关掉 Git Bash 的 POSIX->Windows 路径参数转换，
+#   MSYS2_ARG_CONV_EXCL  关掉 Git Bash 的 POSIX->Windows 路径参数自动转换，
 #                        避免 jpackage 收到的参数被 msys2 改写
 #   JPACKAGE_DEBUG       jpackage 解析参数前把完整 argv 打进日志，
 #                        万一再报 Invalid Option 可直接看到是哪个 token 惹的祸
+#
+# 路径坑（v1.0.3 首跑暴露的第二层）：关掉自动转换之后，$PWD 的 MSYS 形态
+# /d/a/... 就原样进 jpackage，而它是原生 exe 不认这种路径——
+# "Specified runtime image directory ... does not exist"。
+# 之前没暴露是因为 DeployParams.validate 先抛名字错，把路径错盖住了。
+# 所以 Windows 上用 cygpath -m 手动转成 D:/... 再传（mac 原样）。
 export MSYS2_ARG_CONV_EXCL='*'
 export JPACKAGE_DEBUG=true
+if [ "$(uname -s)" = "Darwin" ]; then
+  ROOT="$PWD"
+else
+  ROOT="$(cygpath -m "$PWD")"
+fi
 jpackage \
   --type "$TYPE" \
-  --input "$PWD/target/jar" \
+  --input "$ROOT/target/jar" \
   --main-jar "$(basename "$JAR")" \
   --main-class org.ligson.chess.Main \
   --name "$APP_NAME" \
   --app-version "$APP_VERSION" \
   --icon "$ICON" \
-  --runtime-image "$PWD/target/runtime" \
-  --dest "$PWD/target/dist"
+  --runtime-image "$ROOT/target/runtime" \
+  --dest "$ROOT/target/dist"
 
 # 5. Windows：安装包文件名改回品牌名（安装后的开始菜单/目录仍是 shoutan，
 #    中文名只活在 release 资产名上——stub 只认 ASCII 是它的上限）

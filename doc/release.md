@@ -55,6 +55,29 @@ MVN_SETTINGS=/path/settings.xml ./scripts/package-app.sh   # 公司 maven 镜像
 版本号：脚本优先读环境变量 `APP_VERSION`（workflow 传 tag），否则读 pom。
 排障：脚本已 `export JPACKAGE_DEBUG=true`，jpackage 报 `Invalid Option` 之类
 的错时，日志开头会打印解析前的完整参数列表，对着找惹祸的 token 即可。
+Windows 上踩过的两层坑都在脚本里修掉了，记在此处备查：
+
+- `--name` 过 JLI 启动 stub 时被 cp1252 吃成 `??`（见 CHANGELOG 1.0.3）；
+- MSYS 绝对路径 `/d/a/...` 原样进原生 jpackage →
+  `Specified runtime image directory ... does not exist`，
+  需 `cygpath -m` 转 `D:/...`。validate 按 name → runtime 目录的顺序抛错，
+  前一个修好之前后一个会一直被盖住。
+
+## 发版失败：修脚本，不升版本
+
+打包挂掉通常是 `scripts/package-app.sh` / `release.yml` 的问题，与应用本身无关，
+**不该烧一个新版本号**。流程：修好 commit 到 master → 把 tag 原地挪过去重推，
+版本号不变：
+
+```bash
+git push origin master
+git tag -d v1.0.3 && git push origin :refs/tags/v1.0.3   # 删旧 tag
+git tag v1.0.3 && git push origin v1.0.3                  # 新 commit 重打
+```
+
+推 tag 即重跑两个 job。注意：重打期间旧的 in-progress run 可能还在跑，
+它和新 run 会往同一个 Release 传资产——同名的会被后传覆盖或并存，
+收尾时到 Release 页检查一遍资产列表，多余的旧包手动删掉即可。
 
 ## 给用户的话（Release 说明里可提）
 

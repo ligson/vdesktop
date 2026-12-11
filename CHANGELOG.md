@@ -22,6 +22,10 @@
   `手谈-<版本>.exe`；mac 的 stub 走 UTF-8，不受影响继续叫 `手谈`
 - 测试不再双向污染用户真档案 `~/.gomoku`：UI 测试的开局记录与 AiPlayerTest
   的开局库读取此前共用一份，残留的高计数开局条目会顶掉测试刚记的应招
+- **Windows jpackage 绝对路径**：Git Bash 的 `$PWD` 是 MSYS 形态 `/d/a/...`，
+  脚本的 `MSYS2_ARG_CONV_EXCL='*'` 关了自动转换后原样进 jpackage，原生 exe
+  不认（首跑被名字错盖住——validate 先抛 name，名字过了才轮到查 runtime 目录）。
+  现在 Windows 用 `cygpath -m` 转成 `D:/...` 再传
 
 ## [1.0.2] - 2026-12-12
 
