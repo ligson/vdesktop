@@ -75,9 +75,14 @@ git tag -d v1.0.3 && git push origin :refs/tags/v1.0.3   # 删旧 tag
 git tag v1.0.3 && git push origin v1.0.3                  # 新 commit 重打
 ```
 
-推 tag 即重跑两个 job。注意：重打期间旧的 in-progress run 可能还在跑，
-它和新 run 会往同一个 Release 传资产——同名的会被后传覆盖或并存，
-收尾时到 Release 页检查一遍资产列表，多余的旧包手动删掉即可。
+推 tag 即重跑两个 job。两个实测到的边角情况：
+
+- **删 tag 会连旧 Release 带资产一起删掉**，重推后由新 run 的 publish 步重建
+  （正文、资产都会回来）；重打期间旧 run 若已发布过，以新 run 的产物为准；
+- macos runner 偶尔排队几分钟，windows 先出包、先重建 Release 都正常。
+
+收尾到 Release 页核一遍资产列表（应恰为 `手谈-<版本>.dmg` + `手谈-<版本>.exe`
+两件）即可。
 
 ## 给用户的话（Release 说明里可提）
 
