@@ -41,7 +41,15 @@ rm -rf target/runtime target/dist target/jar
 jlink --add-modules java.base,java.desktop --output target/runtime \
       --strip-debug --no-header-files --no-man-pages --compress=zip-9
 
-# 3. jpackage 打原生包
+# 3. 图标：mac 吃 .icns，Windows 吃 .ico（源在 tools/IconGen.java + tools/make-ico.py）
+if [ "$(uname -s)" = "Darwin" ]; then
+  ICON="resources/shoutan.icns"
+else
+  ICON="resources/shoutan.ico"
+fi
+[ -f "$ICON" ] || { echo "!! 缺 $ICON（重新生成见 tools/IconGen.java）"; exit 1; }
+
+# 4. jpackage 打原生包
 #    注意 input 必须是只含 jar 的目录：直接 --input target 会把输出目录
 #    target/dist 也当输入，套娃递归直到路径超长
 mkdir -p target/jar
@@ -61,6 +69,7 @@ jpackage \
   --main-class org.ligson.chess.Main \
   --name "$APP_NAME" \
   --app-version "$APP_VERSION" \
+  --icon "$ICON" \
   --runtime-image "$PWD/target/runtime" \
   --dest "$PWD/target/dist"
 
