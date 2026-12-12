@@ -8,8 +8,11 @@ import org.ligson.chess.ui.App;
 import org.ligson.chess.xiangqi.XiangqiGame;
 import org.ligson.chess.ui.JOptionPaneSavePrompt;
 
+import javax.imageio.ImageIO;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import java.awt.Image;
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +34,15 @@ import java.util.Map;
  */
 public class Main {
 
+    /** jar 内 512px 图标（icns 同图转的 PNG）；读不到就返回 null，只影响开发模式 Dock 图标。 */
+    private static Image loadIcon() {
+        try (InputStream in = Main.class.getResourceAsStream("/assets/icon.png")) {
+            return in == null ? null : ImageIO.read(in);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             Path home = Path.of(System.getProperty("user.home"), ".shoutan");
@@ -48,6 +60,11 @@ public class Main {
             frame.setJMenuBar(app.buildMenuBar());
             frame.setResizable(true);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            // 打包版靠 bundle 的 icns；java -cp 开发模式靠这行，Dock 才不会挂 java 的杯子
+            Image icon = loadIcon();
+            if (icon != null) {
+                frame.setIconImage(icon);
+            }
             app.attach(frame);
             app.toLobby();
             frame.setLocationRelativeTo(null);
