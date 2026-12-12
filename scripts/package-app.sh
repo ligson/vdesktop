@@ -109,6 +109,27 @@ if [ "$(uname -s)" = "Darwin" ]; then
 else
   ROOT="$(cygpath -m "$PWD")"
 fi
+
+# 4.5 Windows 安装器体验（v1.1.0 用户实锤：装完没位置可选、找不到装哪了）。
+#     jpackage 的 exe = msiwrapper.exe 包一个 WiX MSI，以下默认值全来自
+#     jdk-21 jdk.jpackage 源码（WixAppImageFragmentBuilder / WixUiFragmentBuilder）：
+#       --win-dir-chooser  不传就没有"选择安装位置"页，一键闷头装
+#       默认安装目录        system-wide -> C:\Program Files\shoutan
+#       --win-menu         不传（默认 false）→ 开始菜单没入口
+#       --win-shortcut     不传（默认 false）→ 桌面没图标
+#     三个都不传 = 装进 Program Files 且无任何快捷方式，人间蒸发。
+#     --win-upgrade-uuid   不传则每次构建随机生成升级码，升级时旧版本
+#                          不被卸载、越积越多；固定一个 UUID 让升级真正替换。
+WIN_INSTALLER_OPTS=()
+if [ "$(uname -s)" != "Darwin" ] && [ "$TYPE" != "app-image" ]; then
+  WIN_INSTALLER_OPTS=(
+    --win-dir-chooser
+    --win-menu
+    --win-shortcut
+    --win-upgrade-uuid 1369e276-e275-4ac7-8e3f-5d2734475157
+  )
+fi
+
 jpackage \
   --type "$TYPE" \
   --input "$ROOT/target/jar" \
@@ -118,7 +139,8 @@ jpackage \
   --app-version "$APP_VERSION" \
   --icon "$ICON" \
   --runtime-image "$ROOT/target/runtime" \
-  --dest "$ROOT/target/dist"
+  --dest "$ROOT/target/dist" \
+  ${WIN_INSTALLER_OPTS[@]+"${WIN_INSTALLER_OPTS[@]}"}
 
 # 5. Windows：安装包文件名改回品牌名（安装后的开始菜单/目录仍是 shoutan，
 #    中文名只活在 release 资产名上——stub 只认 ASCII 是它的上限）

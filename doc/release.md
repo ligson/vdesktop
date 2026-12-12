@@ -33,7 +33,7 @@ git push origin master && git push origin v1.0.1
 | 平台 | runner | jpackage 类型 | 产物 |
 |------|--------|--------------|------|
 | macOS (arm64) | macos-latest | `dmg` | `手谈-<版本>.dmg` |
-| Windows (x64) | windows-latest | `exe` | `手谈-<版本>.exe`（Inno Setup） |
+| Windows (x64) | windows-latest | `exe` | `手谈-<版本>.exe`（WiX MSI 的 exe 包装） |
 
 Windows 的 `--name` 只能给 ASCII `shoutan`（JLI stub 按 cp1252 解命令行，
 中文变 `??`），脚本打完包把安装包文件名改回 `手谈-` 前缀；
@@ -42,6 +42,32 @@ Windows 的 `--name` 只能给 ASCII `shoutan`（JLI stub 按 cp1252 解命令�
 每个 job：checkout → Temurin JDK 21 → `scripts/package-app.sh <类型>`
 （jlink 裁运行时 + jpackage 打包）→ 从 `CHANGELOG.md` 截取本版本段落作正文 →
 `softprops/action-gh-release@v2` 上传 `target/dist/*` 到 Release。
+
+### Windows 安装器：装哪了、怎么找（v1.1.0 实锤 + 修复）
+
+jpackage 的 `--type exe` 不是独立安装器，是 **msiwrapper.exe 包一个 WiX MSI**
+（`WinExeBundler` 源码：先出 msi 再嵌壳），构建只用 WiX 的 candle/light，
+windows runner 镜像自带，**不需要 Inno Setup**（workflow 里那步 choco
+innosetup 是陪跑，已删）。
+
+v1.1.0 及之前的包没传任何 `--win-*` 选项，而 jpackage 的默认值（均出自
+jdk-21 jdk.jpackage 源码）是：
+
+| 选项 | 默认 | 后果 |
+|------|------|------|
+| `--win-dir-chooser` | 无此页 | 安装器不问位置，一键闷头装 |
+| （安装目录） | system-wide → `C:\Program Files\shoutan` | 普通用户找不到 |
+| `--win-menu` | **false** | 开始菜单没入口 |
+| `--win-shortcut` | **false** | 桌面没图标 |
+
+三缺二 = 装进 Program Files 且无任何快捷方式，人间蒸发。修复：脚本对
+exe/msi 类型固定传 `--win-dir-chooser --win-menu --win-shortcut`，
+另加固定 `--win-upgrade-uuid 1369e276-…`（不传则每次构建随机升级码，
+升级时旧版本不被卸载、越积越多）。
+
+**已经装了 v1.1.0 的用户**：程序在 `C:\Program Files\shoutan\shoutan.exe`；
+重装新包前先在"设置 → 应用"里卸掉旧的（旧包升级码是随机的，新包装上
+不会自动替换它，得手动卸或删目录）。
 
 ### 资产命名的边角（v1.1.0 实锤，自 v1.0.0 如此，不是回归）
 
@@ -98,6 +124,7 @@ git tag v1.0.3 && git push origin v1.0.3                  # 新 commit 重打
 - **macOS**：包未签名/未公证，下载后首次打开若被 Gatekeeper 拦，
   **右键 → 打开**（或 系统设置 → 隐私与安全性 → 仍要打开）。
 - **Windows**：未签名，SmartScreen 提示时点 **仍要运行**。
+  安装器可选安装位置，装完开始菜单和桌面都有 `shoutan` 入口。
 - 两者都内嵌精简 JRE（jlink，约 48M），**用户无需安装任何 JDK**。
 - jpackage 不交叉编译：mac 包在 mac 上打，Windows 包在 Windows runner 上打。
 - Intel Mac 需要 x64 包的话：矩阵加一个 `macos-13`（Intel）job 即可。

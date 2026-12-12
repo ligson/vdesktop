@@ -19,7 +19,7 @@ jobs:
           - os: macos-latest     # Apple Silicon (arm64)
             pkg: dmg             # 双击安装盘
           - os: windows-latest
-            pkg: exe             # Inno Setup 安装程序
+            pkg: exe             # exe 安装程序（= msiwrapper 包 WiX MSI）
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -29,10 +29,8 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # jpackage 的 exe 安装器依赖 Inno Setup 的 iscc.exe
-      - name: Install Inno Setup
-        if: runner.os == 'Windows'
-        run: choco install innosetup -y --no-progress
+      # exe/msi 安装器由 WiX（candle/light）构建，windows runner 镜像自带，
+      # 不需要 Inno Setup（v1.1.0 前装过 choco innosetup，源码考证纯属陪跑，移除）
 
       - name: jpackage
         shell: bash
