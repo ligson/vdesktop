@@ -43,6 +43,15 @@ Windows 的 `--name` 只能给 ASCII `shoutan`（JLI stub 按 cp1252 解命令�
 （jlink 裁运行时 + jpackage 打包）→ 从 `CHANGELOG.md` 截取本版本段落作正文 →
 `softprops/action-gh-release@v2` 上传 `target/dist/*` 到 Release。
 
+### 资产命名的边角（v1.1.0 实锤，自 v1.0.0 如此，不是回归）
+
+GitHub release 资产的 **`name` 字段只认 ASCII**：空格变点、中文直接剔掉，
+所以上传的 `手谈-1.1.0.dmg` 落库成 `-1.1.0.dmg`（原始下载 URL 的 slug 也就长这样）。
+`softprops/action-gh-release@v2` 发现落库名 ≠ 文件名后会把原名写回 **`label`** 字段——
+Release 页面和下载按钮显示的都是 label（`手谈-1.1.0.dmg`），功能与观感都没损失，
+纯粹是 URL 丑一点。服务端规则，客户端改不动；本地打包名一直是对的
+（jpackage 直接吐 `手谈-<版本>.dmg`，Zulu/Temurin、有无 LANG 都验过）。
+
 ## 本地手动打包
 
 ```bash
