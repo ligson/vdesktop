@@ -5,6 +5,8 @@ import org.ligson.chess.core.Game;
 import org.ligson.chess.core.Profile;
 import org.ligson.chess.core.SavedSession;
 import org.ligson.chess.core.SessionStore;
+import org.ligson.chess.update.GitHubUpdateService;
+import org.ligson.chess.update.UpdateService;
 
 import javax.swing.ButtonGroup;
 import javax.swing.JFrame;
@@ -33,16 +35,23 @@ public class App extends JPanel {
     private final CardLayout cards;
     private final SessionStore store;
     private final SavePrompt savePrompt;
+    private final UpdateService updater;
     private final Map<String, GameHostPanel> panels = new LinkedHashMap<>();
     private final LobbyPanel lobby;
     private JFrame frame;   // 测试里可为 null
     private GameHostPanel current;
 
     public App(List<Game> games, Map<String, Profile> profiles, SessionStore store, SavePrompt savePrompt) {
+        this(games, profiles, store, savePrompt, new GitHubUpdateService());
+    }
+
+    public App(List<Game> games, Map<String, Profile> profiles, SessionStore store,
+               SavePrompt savePrompt, UpdateService updater) {
         super(new CardLayout());
         this.cards = (CardLayout) getLayout();
         this.store = store;
         this.savePrompt = savePrompt;
+        this.updater = updater;
         for (Game g : games) {
             Profile profile = profiles.get(g.id());
             if (profile == null) {
@@ -125,7 +134,7 @@ public class App extends JPanel {
     }
 
     // ------------------------------------------------------------------
-    // 菜单栏（Main 挂到 JFrame；菜单动作走下面四个方法，测试可直接调）
+    // 菜单栏（Main 挂到 JFrame；菜单动作走下面这几个方法，测试可直接调）
     // ------------------------------------------------------------------
 
     /** 悔棋（F2 同效）。 */
@@ -154,6 +163,16 @@ public class App extends JPanel {
         if (current != null) {
             current.startGame(newLevel);
         }
+    }
+
+    /** 检查更新：查 GitHub 最新 release，有新版引导下载安装。 */
+    public void menuCheckUpdates() {
+        updater.checkForUpdates(frame);
+    }
+
+    /** 关于手谈：名称 / 版本 / 发布页。 */
+    public void menuAbout() {
+        updater.showAbout(frame);
     }
 
     public JMenuBar buildMenuBar() {
@@ -209,8 +228,17 @@ public class App extends JPanel {
         game.addMenuListener(sync);
         levels.addMenuListener(sync);
 
+        JMenuItem checkUpdates = new JMenuItem("检查更新…");
+        checkUpdates.addActionListener(e -> menuCheckUpdates());
+        JMenuItem about = new JMenuItem("关于手谈");
+        about.addActionListener(e -> menuAbout());
+        JMenu help = new JMenu("帮助");
+        help.add(checkUpdates);
+        help.add(about);
+
         JMenuBar bar = new JMenuBar();
         bar.add(game);
+        bar.add(help);
         return bar;
     }
 }

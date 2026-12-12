@@ -7,11 +7,17 @@ import org.ligson.chess.core.SavedSession;
 import org.ligson.chess.core.SessionStore;
 import org.ligson.chess.go.GoGame;
 import org.ligson.chess.gomoku.GomokuGame;
+import org.ligson.chess.update.UpdateService;
 import org.ligson.chess.xiangqi.XiangqiGame;
 
+import javax.swing.JFrame;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -195,6 +201,45 @@ class AppTest {
 
         app.menuLeave();
         assertNull(app.currentPanel());
+    }
+
+    /** "帮助"菜单：检查更新 / 关于，动作打到注入的 UpdateService（不真打 GitHub）。 */
+    @Test
+    void helpMenuChecksUpdatesAndShowsAbout() {
+        FakeUpdater fake = new FakeUpdater();
+        App a = new App(List.of(new GomokuGame(), new GoGame(), new XiangqiGame()),
+                Map.of("gomoku", new Profile(dir.resolve("gomoku.properties")),
+                        "go", new Profile(dir.resolve("go.properties")),
+                        "xiangqi", new Profile(dir.resolve("xiangqi.properties"))),
+                new SessionStore(dir.resolve("sessions")),
+                panel -> SavePrompt.Choice.DISCARD,
+                fake);
+
+        JMenuBar bar = a.buildMenuBar();
+        assertEquals(2, bar.getMenuCount());
+        JMenu help = bar.getMenu(1);
+        assertEquals("帮助", help.getText());
+        assertEquals(2, help.getMenuComponentCount());
+        assertEquals("检查更新…", ((JMenuItem) help.getMenuComponent(0)).getText());
+        assertEquals("关于手谈", ((JMenuItem) help.getMenuComponent(1)).getText());
+
+        a.menuCheckUpdates();
+        a.menuAbout();
+        assertEquals(List.of("check", "about"), fake.calls);
+    }
+
+    private static final class FakeUpdater implements UpdateService {
+        final List<String> calls = new ArrayList<>();
+
+        @Override
+        public void checkForUpdates(JFrame frame) {
+            calls.add("check");
+        }
+
+        @Override
+        public void showAbout(JFrame frame) {
+            calls.add("about");
+        }
     }
 
     @Test

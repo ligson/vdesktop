@@ -30,7 +30,8 @@ import java.util.Map;
  *
  * 运行: mvn compile exec:java  或  java -cp target/classes org.ligson.chess.Main
  * 操作: 鼠标落子 | F1 换难度 | F2 悔棋 | F3/右上角 回大厅 | R 再来一局 | P 停一手(围棋)
- * 窗口可任意拉大缩小，棋盘等比缩放铺满；"游戏"菜单 = 悔棋/新开局/回大厅/难度。
+ * 窗口可任意拉大缩小，棋盘等比缩放铺满；"游戏"菜单 = 悔棋/新开局/回大厅/难度，
+ * "帮助"菜单 = 检查更新（去 GitHub 下载安装）/关于。
  */
 public class Main {
 

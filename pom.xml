@@ -52,6 +52,9 @@
                     <archive>
                         <manifest>
                             <mainClass>org.ligson.chess.Main</mainClass>
+                            <!-- Implementation-Version 写进 jar：
+                                 运行时 Version.current() 靠它报版本号（关于/检查更新用） -->
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
                         </manifest>
                     </archive>
                 </configuration>
