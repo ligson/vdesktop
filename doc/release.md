@@ -63,7 +63,8 @@ jdk-21 jdk.jpackage 源码）是：
 三缺二 = 装进 Program Files 且无任何快捷方式，人间蒸发。修复：脚本对
 exe/msi 类型固定传 `--win-dir-chooser --win-menu --win-shortcut`，
 另加固定 `--win-upgrade-uuid 1369e276-…`（不传则每次构建随机升级码，
-升级时旧版本不被卸载、越积越多）。
+升级时旧版本不被卸载、越积越多）。修复留在 master，**随下一个版本
+的包生效**（v1.1.0 资产不重打，已决定不原地重推 tag）。
 
 **已经装了 v1.1.0 的用户**：程序在 `C:\Program Files\shoutan\shoutan.exe`；
 重装新包前先在"设置 → 应用"里卸掉旧的（旧包升级码是随机的，新包装上
