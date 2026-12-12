@@ -5,6 +5,7 @@ import org.ligson.chess.core.SessionStore;
 import org.ligson.chess.go.GoGame;
 import org.ligson.chess.gomoku.GomokuGame;
 import org.ligson.chess.ui.App;
+import org.ligson.chess.xiangqi.XiangqiGame;
 import org.ligson.chess.ui.JOptionPaneSavePrompt;
 
 import javax.swing.JFrame;
@@ -15,12 +16,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 手谈（棋类对弈合集）入口：大厅选棋种（五子棋 15 路 / 围棋 19 路），
+ * 手谈（棋类对弈合集）入口：大厅选棋种（五子棋 15 路 / 围棋 19 路 / 中国象棋），
  * 对局中可随时回大厅换棋种，离开时询问是否保存进度。
  *
  * 数据目录 ~/.shoutan/：
  * - gomoku-profile.properties  五子棋 AI 画像（老档案 ~/.gomoku 自动迁移）
  * - go-profile.properties      围棋 AI 画像
+ * - xiangqi-profile.properties 中国象棋 AI 画像
  * - sessions/                  各棋种的进度存档
  *
  * 运行: mvn compile exec:java  或  java -cp target/classes org.ligson.chess.Main
@@ -35,8 +37,9 @@ public class Main {
             Map<String, Profile> profiles = new LinkedHashMap<>();
             profiles.put("gomoku", new Profile());   // 含 ~/.gomoku 老档案迁移
             profiles.put("go", new Profile(home.resolve("go-profile.properties")));
+            profiles.put("xiangqi", new Profile(home.resolve("xiangqi-profile.properties")));
 
-            App app = new App(List.of(new GomokuGame(), new GoGame()),
+            App app = new App(List.of(new GomokuGame(), new GoGame(), new XiangqiGame()),
                     profiles, store, new JOptionPaneSavePrompt());
 
             JFrame frame = new JFrame("手谈 - 棋类对弈合集");

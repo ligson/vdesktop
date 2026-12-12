@@ -23,7 +23,7 @@ public class GoPanel extends GameHostPanel {
 
     public GoPanel(App app, SessionStore store, Profile profile) {
         super(new GoGame(), profile, store, app);
-        passBtn = new Rectangle(boardSize() - 30 - 72, boardSize() - 38, 72, 32);
+        passBtn = new Rectangle(boardW() - 30 - 72, boardH() - 38, 72, 32);
     }
 
     private GoEngine go() {
@@ -54,7 +54,7 @@ public class GoPanel extends GameHostPanel {
             return;
         }
         notice = null;
-        profile.recordZone(lines(), new Stone(HUMAN, pos[0], pos[1]));
+        profile.recordZone(rows(), new Stone(HUMAN, pos[0], pos[1]));
         int captured = g.play(HUMAN, pos[0], pos[1]);
         if (captured < 0) {
             notice("自杀着 —— 落子无气");

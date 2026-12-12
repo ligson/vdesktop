@@ -18,6 +18,21 @@ public interface Game {
     /** 棋盘线数（五子棋 15、围棋 19）。 */
     int boardSize();
 
+    /** 棋盘行数（中国象棋 10；方棋盘与 boardSize 相同）。 */
+    default int boardRows() {
+        return boardSize();
+    }
+
+    /** 棋盘列数（中国象棋 9；方棋盘与 boardSize 相同）。 */
+    default int boardCols() {
+        return boardSize();
+    }
+
+    /** 大厅"新开局"按钮副注 / 战绩兜底文案：谁先行。 */
+    default String humanSide() {
+        return "人类黑先行";
+    }
+
     /** 星位坐标对 {row, col}，画棋盘用。 */
     int[][] starPoints();
 

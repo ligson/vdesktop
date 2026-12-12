@@ -7,6 +7,7 @@ import org.ligson.chess.core.SavedSession;
 import org.ligson.chess.core.SessionStore;
 import org.ligson.chess.go.GoGame;
 import org.ligson.chess.gomoku.GomokuGame;
+import org.ligson.chess.xiangqi.XiangqiGame;
 
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
@@ -32,9 +33,10 @@ class AppTest {
 
     private App newApp() {
         store = new SessionStore(dir.resolve("sessions"));
-        app = new App(List.of(new GomokuGame(), new GoGame()),
+        app = new App(List.of(new GomokuGame(), new GoGame(), new XiangqiGame()),
                 Map.of("gomoku", new Profile(dir.resolve("gomoku.properties")),
-                        "go", new Profile(dir.resolve("go.properties"))),
+                        "go", new Profile(dir.resolve("go.properties")),
+                        "xiangqi", new Profile(dir.resolve("xiangqi.properties"))),
                 store, panel -> {
                     askedPanel = panel;
                     return promptChoice;
@@ -43,9 +45,10 @@ class AppTest {
         return app;
     }
 
-    /** 大厅卡片按钮中心：第 0 张卡（五子棋）y=225，第 1 张卡（围棋）y=399；左新开局/右继续。 */
+    /** 大厅卡片按钮中心：第 0 张卡（五子棋）y=225，第 1 张（围棋）y=399，第 2 张（象棋）y=573；左新开局/右继续。 */
     private static final int GOMOKU_NEW = 454, GOMOKU_CONT = 610, CARD_Y_GOMOKU = 225;
     private static final int GO_NEW = 454, GO_CONT = 610, CARD_Y_GO = 399;
+    private static final int XIANGQI_NEW = 454, XIANGQI_CONT = 610, CARD_Y_XIANGQI = 573;
 
     private void click(int x, int y) {
         app.lobby().dispatchEvent(new MouseEvent(app.lobby(), MouseEvent.MOUSE_RELEASED,
@@ -146,6 +149,25 @@ class AppTest {
         panel.leaveToLobby();
         assertNull(app.currentPanel());
         assertNull(store.load("gomoku"), "不保存离开应删掉存档");
+    }
+
+    @Test
+    void lobbyXiangqiNewGamePlaysAndSaves() {
+        newApp();
+        click(XIANGQI_NEW, CARD_Y_XIANGQI);
+        XiangqiPanel panel = (XiangqiPanel) app.currentPanel();
+        assertEquals("xiangqi", panel.game().id());
+        assertEquals(GameHostPanel.Phase.CHOOSING, panel.phase());
+
+        clickPanel(panel, 210, 160);   // 初级
+        assertEquals(GameHostPanel.Phase.PLAYING, panel.phase());
+
+        clickPanel(panel, 90, 330);    // 选红炮 (7,1)
+        clickPanel(panel, 250, 330);   // 平到 (7,5)
+        assertEquals(2, panel.engine().moveCount());
+
+        panel.leaveToLobby();          // SAVE
+        assertEquals(2, store.load("xiangqi").tokens().size());
     }
 
     @Test

@@ -53,6 +53,7 @@ public class App extends JPanel {
         return switch (game.id()) {
             case "gomoku" -> new GomokuPanel(this, store, profile);
             case "go" -> new GoPanel(this, store, profile);
+            case "xiangqi" -> new XiangqiPanel(this, store, profile);
             default -> throw new IllegalArgumentException("没有 UI 面板的棋种: " + game.id());
         };
     }

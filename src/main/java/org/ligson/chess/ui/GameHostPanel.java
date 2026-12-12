@@ -36,7 +36,7 @@ public abstract class GameHostPanel extends BoardPanel {
 
     public enum Phase { CHOOSING, PLAYING }
 
-    /** 两种棋都是人类执黑先行。 */
+    /** 各棋种都是人类执黑先行（中国象棋把 BLACK 映射成红方）。 */
     protected static final StoneColor HUMAN = StoneColor.BLACK;
     protected static final StoneColor AI_COLOR = StoneColor.WHITE;
 
@@ -66,9 +66,8 @@ public abstract class GameHostPanel extends BoardPanel {
         this.app = app;
         this.engine = game.newEngine();
 
-        int size = boardSize();
-        int startX = (size - BUTTON_W) / 2;
-        int startY = (size - (3 * BUTTON_H + 2 * BUTTON_GAP)) / 2;
+        int startX = (boardW() - BUTTON_W) / 2;
+        int startY = (boardH() - (3 * BUTTON_H + 2 * BUTTON_GAP)) / 2;
         for (int i = 0; i < levelButtons.length; i++) {
             levelButtons[i] = new Rectangle(startX, startY + i * (BUTTON_H + BUTTON_GAP), BUTTON_W, BUTTON_H);
         }
@@ -333,7 +332,7 @@ public abstract class GameHostPanel extends BoardPanel {
         g2.setFont(new Font("SansSerif", Font.BOLD, 24));
         String title = game().label() + " · 选择难度";
         int tw = g2.getFontMetrics().stringWidth(title);
-        g2.drawString(title, (boardSize() - tw) / 2, levelButtons[0].y - 40);
+        g2.drawString(title, (boardW() - tw) / 2, levelButtons[0].y - 40);
 
         String[] subs = levelSubs();
         String stats = "已进化 " + profile.games() + " 局 · 你的胜率 "

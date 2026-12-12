@@ -185,12 +185,12 @@ public class LobbyPanel extends JPanel {
         String stats = profile != null && profile.games() > 0
                 ? "已下 " + profile.games() + " 局 · 你的胜率 "
                         + Math.round(profile.humanWinRate() * 100) + "%"
-                : "还没下过 · 人类黑先行";
+                : "还没下过 · " + game.humanSide();
         g2.drawString(stats, card.x + 24, card.y + 104);
 
         SavedSession s = sessions[i];
         boolean resumable = s != null && s.resumable();
-        drawBtn(g2, newBtns[i], "新开局", "人类黑先行", hover == i * 2, true);
+        drawBtn(g2, newBtns[i], "新开局", game.humanSide(), hover == i * 2, true);
         drawBtn(g2, contBtns[i], "继续",
                 resumable ? "第 " + s.tokens().size() + " 手" : "无进度",
                 hover == i * 2 + 1, resumable);

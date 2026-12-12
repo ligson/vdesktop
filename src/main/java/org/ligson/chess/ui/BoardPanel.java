@@ -17,12 +17,13 @@ import java.awt.RenderingHints;
 import java.io.InputStream;
 
 /**
- * 棋盘绘制基座：N 路线 + 星位 + 坐标 + 棋子，以及覆盖层件（纱幕/卡片/按钮/状态条）。
- * 两种棋共用——区别只在线数（五子棋 15、围棋 19）、星位和坐标字母（围棋跳过 I）。
+ * 棋盘绘制基座：行×列网格 + 星位 + 坐标 + 棋子，以及覆盖层件（纱幕/卡片/按钮/状态条）。
+ * 各棋种共用——区别在线数（五子棋 15、围棋 19、象棋 10×9）、格子大小（象棋 40）
+ * 和坐标写法（围棋跳 I、象棋写汉字）。
  */
 public abstract class BoardPanel extends JPanel {
 
-    protected static final int CELL = 32;      // 格子边长
+    protected static final int CELL = 32;      // 默认格子边长（中国象棋覆写为 40）
     protected static final int MARGIN = 50;    // 棋盘四周留白
     protected static final int STONE_R = 14;   // 棋子半径
 
@@ -41,20 +42,34 @@ public abstract class BoardPanel extends JPanel {
     protected static final int LOBBY_BTN = 36;
 
     protected final Game game;
-    protected final int lines;
+    private final int rows;
+    private final int cols;
     private final char[] colLabels;
-    private final int size;
+    private final int boardW;
+    private final int boardH;
     private Image background;
 
     protected BoardPanel(Game game) {
         this.game = game;
-        this.lines = game.boardSize();
-        this.colLabels = columnLabels(lines, "go".equals(game.id()));
-        this.size = MARGIN * 2 + (lines - 1) * CELL;
-        setPreferredSize(new Dimension(size, size));
+        this.rows = game.boardRows();
+        this.cols = game.boardCols();
+        this.colLabels = columnLabels(cols, "go".equals(game.id()));
+        this.boardW = MARGIN * 2 + (cols - 1) * cellSize();
+        this.boardH = MARGIN + bottomMargin() + (rows - 1) * cellSize();
+        setPreferredSize(new Dimension(boardW, boardH));
         setBackground(new Color(0xF4, 0xE2, 0xBC));
         setFocusable(true);
         loadBackground();
+    }
+
+    /** 格子边长；棋子大的棋种（中国象棋）覆写。 */
+    protected int cellSize() {
+        return CELL;
+    }
+
+    /** 底部留白；中国象棋要在棋子下沿和状态条之间再画一行中文数字坐标。 */
+    protected int bottomMargin() {
+        return MARGIN;
     }
 
     /** 列坐标字母：围棋惯例跳过 I（避免与数字 1 混淆）。 */
@@ -70,12 +85,22 @@ public abstract class BoardPanel extends JPanel {
         return labels;
     }
 
-    public int boardSize() {
-        return size;
+    /** 棋盘宽（像素，含留白）。 */
+    public int boardW() {
+        return boardW;
     }
 
-    public int lines() {
-        return lines;
+    /** 棋盘高（像素，含留白）。 */
+    public int boardH() {
+        return boardH;
+    }
+
+    public int rows() {
+        return rows;
+    }
+
+    public int cols() {
+        return cols;
     }
 
     public Game game() {
@@ -83,11 +108,11 @@ public abstract class BoardPanel extends JPanel {
     }
 
     protected int px(int row, int col) {
-        return MARGIN + col * CELL;
+        return MARGIN + col * cellSize();
     }
 
     protected int py(int row, int col) {
-        return MARGIN + row * CELL;
+        return MARGIN + row * cellSize();
     }
 
     /**
@@ -95,9 +120,9 @@ public abstract class BoardPanel extends JPanel {
      * 不在棋盘内返回 null。
      */
     protected int[] nearestIntersection(int x, int y) {
-        int col = Math.round((float) (x - MARGIN) / CELL);
-        int row = Math.round((float) (y - MARGIN) / CELL);
-        if (row < 0 || row >= lines || col < 0 || col >= lines) {
+        int col = Math.round((float) (x - MARGIN) / cellSize());
+        int row = Math.round((float) (y - MARGIN) / cellSize());
+        if (row < 0 || row >= rows || col < 0 || col >= cols) {
             return null;
         }
         return new int[]{row, col};
@@ -130,10 +155,13 @@ public abstract class BoardPanel extends JPanel {
 
     protected void drawGrid(Graphics2D g2) {
         g2.setColor(Color.BLACK);
-        int last = MARGIN + (lines - 1) * CELL;
-        for (int i = 0; i < lines; i++) {
-            g2.drawLine(MARGIN, py(i, 0), last, py(i, 0));
-            g2.drawLine(px(0, i), MARGIN, px(0, i), last);
+        int right = px(rows - 1, cols - 1);
+        int bottom = py(rows - 1, cols - 1);
+        for (int i = 0; i < rows; i++) {
+            g2.drawLine(MARGIN, py(i, 0), right, py(i, 0));
+        }
+        for (int i = 0; i < cols; i++) {
+            g2.drawLine(px(0, i), MARGIN, px(0, i), bottom);
         }
     }
 
@@ -147,15 +175,17 @@ public abstract class BoardPanel extends JPanel {
     protected void drawCoords(Graphics2D g2) {
         g2.setColor(new Color(90, 60, 20));
         g2.setFont(new Font("SansSerif", Font.BOLD, 12));
-        for (int i = 0; i < lines; i++) {
+        for (int i = 0; i < rows; i++) {
             g2.drawString(String.valueOf(i + 1), MARGIN - 28, py(i, 0) + 4);
+        }
+        for (int i = 0; i < cols; i++) {
             g2.drawString(String.valueOf(colLabels[i]), px(0, i) - 4, MARGIN - 14);
         }
     }
 
     protected void drawStones(Graphics2D g2, GameEngine engine) {
-        for (int r = 0; r < lines; r++) {
-            for (int c = 0; c < lines; c++) {
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
                 StoneColor st = engine.stoneAt(r, c);
                 if (st != null) {
                     drawStone(g2, r, c, st, false);
@@ -194,7 +224,7 @@ public abstract class BoardPanel extends JPanel {
     }
 
     protected Rectangle cardRect() {
-        return new Rectangle((size - CARD_W) / 2, (size - CARD_H) / 2, CARD_W, CARD_H);
+        return new Rectangle((boardW - CARD_W) / 2, (boardH - CARD_H) / 2, CARD_W, CARD_H);
     }
 
     protected void drawCard(Graphics2D g2, Rectangle card) {
@@ -263,7 +293,7 @@ public abstract class BoardPanel extends JPanel {
     }
 
     protected Rectangle lobbyButtonRect() {
-        return new Rectangle(size - LOBBY_BTN - 10, 10, LOBBY_BTN, LOBBY_BTN);
+        return new Rectangle(boardW - LOBBY_BTN - 10, 10, LOBBY_BTN, LOBBY_BTN);
     }
 
     /** 右上角"回大厅"按钮（画一个小棋盘格）。 */
