@@ -12,7 +12,7 @@
 ![Java 21](https://img.shields.io/badge/Java-21-orange?logo=openjdk&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-apple_silicon-black?logo=apple&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-119%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-121%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [下载](#下载) · [特性](#特性) · [高级 AI 进化](#高级-ai-的自动进化) · [构建](#构建与运行)
@@ -35,12 +35,13 @@
 ## 特性
 
 - 🎮 **即开即玩** — 双击原生应用即玩；源码跑也只要 `mvn compile exec:java`
+- 🪟 **窗口随便拉** — 窗口可任意缩放，棋盘等比缩放居中铺满；「游戏」菜单收着悔棋 / 新开局 / 回大厅 / 难度
 - 🏛️ **棋种大厅** — 启动即见大厅，每种棋留「新开局」「继续」两个入口
 - 🔀 **对局中随时切换** — F3 回大厅换棋种；离开时询问 **保存进度 / 不保存 / 留下**，回来接着上次的棋局下
 - 🧠 **每种棋三档 AI** — 初级会犯错、中级懂攻防、高级带搜索或蒙特卡洛演播，开局前自选
 - 🧬 **高级 AI 自动进化** — 持久化学习你的落子习惯，针对"你这个人"越下越难打
 - 🎨 **纯 Swing 手绘** — 不依赖任何第三方 UI 库，一个 jar 打天下
-- ✅ **119 个测试** — 棋规引擎、AI 行为、UI 交互（含无头渲染回归）全部有测试兜底
+- ✅ **121 个测试** — 棋规引擎、AI 行为、UI 交互（含无头渲染回归）全部有测试兜底
 - 📦 **免安装分发** — jlink + jpackage，macOS / Windows 双平台 CI 自动发版
 
 ## 操作
@@ -57,6 +58,8 @@
 | `F3` | 离开对局回大厅（进行中会询问是否保存进度） |
 | `P` | 停一手（pass，仅围棋） |
 | 右上角按钮 | 同 F3，回大厅 |
+| 「游戏」菜单 | 悔棋 / 新开局·换难度 / 回大厅 / 难度单选（选了立即重开），与快捷键同效 |
+| 窗口缩放 | 任意拉大缩小，棋盘与大厅等比缩放居中铺满 |
 
 ## 五子棋（15×15）
 
@@ -137,7 +140,7 @@
 
 ```bash
 mvn compile exec:java        # 直接运行
-mvn test                     # 119 个测试
+mvn test                     # 121 个测试
 ./scripts/package-app.sh     # 打包 -> target/dist/手谈.app（本机双击即玩）
 ./scripts/package-app.sh dmg # 打包 -> target/dist/手谈-<版本>.dmg
 ```
@@ -180,7 +183,8 @@ src/main/java/org/ligson/chess/
 │   ├── XiangqiAi.java        # 贪吃 / 送吃保护 / 3 层 α-β + 开局库
 │   └── XiangqiGame.java      # Game 实现
 └── ui/
-    ├── App.java              # CardLayout 容器：大厅 + 各棋种面板，切换与进度询问
+    ├── App.java              # CardLayout 容器：大厅 + 各棋种面板，切换与进度询问 + 菜单栏
+    ├── BoardFit.java         # 设计坐标 <-> 组件坐标等比缩放（窗口拉多大棋盘铺多大）
     ├── LobbyPanel.java       # 棋种大厅：每棋种 新开局 / 继续 + 战绩
     ├── BoardPanel.java       # 棋盘基类：网格 / 星位 / 坐标 / 棋子 / 覆盖层绘制
     ├── GameHostPanel.java    # 对局面板基类：难度选择层 → 对局 → 终局层 + 按键路由

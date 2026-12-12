@@ -10,6 +10,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Rectangle;
@@ -117,7 +118,7 @@ public abstract class BoardPanel extends JPanel {
 
     /**
      * 像素坐标 -> 最近的交叉点（四舍五入即 Voronoi 映射，格内任意点都落到该交叉点），
-     * 不在棋盘内返回 null。
+     * 不在棋盘内返回 null。入参是棋盘设计坐标（点击方先用 {@link #toBoard} 还原）。
      */
     protected int[] nearestIntersection(int x, int y) {
         int col = Math.round((float) (x - MARGIN) / cellSize());
@@ -126,6 +127,20 @@ public abstract class BoardPanel extends JPanel {
             return null;
         }
         return new int[]{row, col};
+    }
+
+    // ------------------------------------------------------------------
+    // 窗口缩放适配（设计坐标 <-> 组件坐标）
+    // ------------------------------------------------------------------
+
+    /** 组件坐标 -> 棋盘设计坐标（点击/悬停入口先过这里）。 */
+    protected int[] toBoard(int x, int y) {
+        return BoardFit.toBoard(getWidth(), getHeight(), boardW, boardH, x, y);
+    }
+
+    /** 棋盘设计坐标系下的画笔（居中 + 等比缩放），调用方 dispose。 */
+    protected Graphics2D boardGraphics(Graphics g) {
+        return BoardFit.graphics(g, getWidth(), getHeight(), boardW, boardH);
     }
 
     private void loadBackground() {
@@ -142,11 +157,15 @@ public abstract class BoardPanel extends JPanel {
     // 绘制件
     // ------------------------------------------------------------------
 
-    /** 背景 + 网格 + 星位 + 坐标。 */
-    protected void paintBoardBase(Graphics2D g2, GameEngine engine) {
+    /** 木纹背景，按组件坐标铺满整个窗口（在缩放变换之前画）。 */
+    protected void paintBackground(Graphics2D g2) {
         if (background != null) {
             g2.drawImage(background, 0, 0, getWidth(), getHeight(), this);
         }
+    }
+
+    /** 网格 + 星位 + 坐标（棋盘设计坐标）。 */
+    protected void paintBoardBase(Graphics2D g2, GameEngine engine) {
         drawGrid(g2);
         drawStars(g2);
         drawCoords(g2);
@@ -218,9 +237,10 @@ public abstract class BoardPanel extends JPanel {
     // 覆盖层件
     // ------------------------------------------------------------------
 
+    /** 纱幕（棋盘设计坐标；棋盘外扩一圈，窗口比棋盘大时也盖得住）。 */
     protected void drawVeil(Graphics2D g2, int alpha) {
         g2.setColor(new Color(0, 0, 0, alpha));
-        g2.fillRect(0, 0, getWidth(), getHeight());
+        g2.fillRect(-boardW, -boardH, boardW * 3, boardH * 3);
     }
 
     protected Rectangle cardRect() {
@@ -280,16 +300,16 @@ public abstract class BoardPanel extends JPanel {
         return -1;
     }
 
-    /** 左下角状态条。 */
+    /** 左下角状态条（棋盘设计坐标，随窗口一起缩放）。 */
     protected void drawStatusPill(Graphics2D g2, String text, Color fg) {
         g2.setFont(new Font("SansSerif", Font.BOLD, 14));
         // 宽度随文本自适应（围棋状态行带提子计数，比五子棋长），别溢出底边
         int w = Math.min(Math.max(420, g2.getFontMetrics().stringWidth(text) + 24),
-                getWidth() - 2 * (MARGIN - 10));
+                boardW - 2 * (MARGIN - 10));
         g2.setColor(new Color(0, 0, 0, 140));
-        g2.fillRoundRect(MARGIN - 10, getHeight() - 34, w, 26, 12, 12);
+        g2.fillRoundRect(MARGIN - 10, boardH - 34, w, 26, 12, 12);
         g2.setColor(fg);
-        g2.drawString(text, MARGIN, getHeight() - 16);
+        g2.drawString(text, MARGIN, boardH - 16);
     }
 
     protected Rectangle lobbyButtonRect() {

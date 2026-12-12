@@ -210,6 +210,28 @@ class XiangqiPanelTest {
                 "重开应回到标准摆法");
     }
 
+    /** 窗口拉大后棋盘等比缩放：2 倍尺寸下点击坐标也要落在同一交叉点。 */
+    @Test
+    void scaledWindowClicksHitBoard() {
+        XiangqiPanel panel = newPanel();
+        start(panel, 0);
+        panel.setSize(840, 960);          // 恰好 2 倍设计尺寸
+        int[] a = pt(7, 1);
+        int[] b = pt(7, 5);
+        clickXY(panel, a[0] * 2, a[1] * 2);   // 选红炮
+        clickXY(panel, b[0] * 2, b[1] * 2);   // 平到 (7,5)
+        assertEquals(2, xqOf(panel).moveCount());
+        assertEquals(new Piece(XiangqiEngine.RED, Kind.CANNON), xqOf(panel).pieceAt(7, 5));
+
+        // 选难度覆盖层同理：换尺寸后按钮中心跟着缩放
+        panel.setSize(1260, 1440);        // 3 倍
+        panel.backToChooser();
+        int[] lv = BUTTON_CENTERS[1];
+        clickXY(panel, lv[0] * 3, lv[1] * 3);
+        assertEquals(AiLevel.INTERMEDIATE, panel.currentLevel());
+        assertEquals(GameHostPanel.Phase.PLAYING, panel.phase());
+    }
+
     @Test
     void paintsInBothPhases() {
         XiangqiPanel panel = newPanel();

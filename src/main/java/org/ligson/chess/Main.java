@@ -27,6 +27,7 @@ import java.util.Map;
  *
  * 运行: mvn compile exec:java  或  java -cp target/classes org.ligson.chess.Main
  * 操作: 鼠标落子 | F1 换难度 | F2 悔棋 | F3/右上角 回大厅 | R 再来一局 | P 停一手(围棋)
+ * 窗口可任意拉大缩小，棋盘等比缩放铺满；"游戏"菜单 = 悔棋/新开局/回大厅/难度。
  */
 public class Main {
 
@@ -44,7 +45,8 @@ public class Main {
 
             JFrame frame = new JFrame("手谈 - 棋类对弈合集");
             frame.setContentPane(app);
-            frame.setResizable(false);
+            frame.setJMenuBar(app.buildMenuBar());
+            frame.setResizable(true);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             app.attach(frame);
             app.toLobby();

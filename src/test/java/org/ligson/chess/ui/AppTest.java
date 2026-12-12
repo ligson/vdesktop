@@ -170,6 +170,33 @@ class AppTest {
         assertEquals(2, store.load("xiangqi").tokens().size());
     }
 
+    /** 菜单栏动作：大厅空转、悔棋、切难度重开、回选择层、回大厅。 */
+    @Test
+    void menuActionsDriveTheCurrentGame() {
+        newApp();
+        assertNotNull(app.buildMenuBar());
+        app.menuUndo();
+        app.menuLeave();                       // 大厅里没有对局，空转不炸
+
+        startGomoku();
+        GomokuPanel panel = (GomokuPanel) app.currentPanel();
+        clickPanel(panel, 274, 274);           // 人 + 电脑各一手
+        assertEquals(2, panel.engine().moveCount());
+
+        app.menuUndo();
+        assertEquals(0, panel.engine().moveCount(), "悔棋应退到该人类走");
+
+        app.menuSetLevel(org.ligson.chess.core.AiLevel.INTERMEDIATE);
+        assertEquals(org.ligson.chess.core.AiLevel.INTERMEDIATE, panel.currentLevel());
+        assertEquals(0, panel.engine().moveCount(), "菜单换难度应重开");
+
+        app.menuNewGame();
+        assertEquals(GameHostPanel.Phase.CHOOSING, panel.phase());
+
+        app.menuLeave();
+        assertNull(app.currentPanel());
+    }
+
     @Test
     void gameOverLeaveDoesNotAsk() {
         newApp();

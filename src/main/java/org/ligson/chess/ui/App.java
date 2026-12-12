@@ -1,12 +1,20 @@
 package org.ligson.chess.ui;
 
+import org.ligson.chess.core.AiLevel;
 import org.ligson.chess.core.Game;
 import org.ligson.chess.core.Profile;
 import org.ligson.chess.core.SavedSession;
 import org.ligson.chess.core.SessionStore;
 
+import javax.swing.ButtonGroup;
 import javax.swing.JFrame;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.event.MenuEvent;
+import javax.swing.event.MenuListener;
 import java.awt.CardLayout;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -104,10 +112,105 @@ public class App extends JPanel {
         repack();
     }
 
+    private boolean centered;
+
     private void repack() {
         if (frame != null) {
             frame.pack();
-            frame.setLocationRelativeTo(null);
+            if (!centered) {      // 只首次居中；之后窗口位置/大小归用户
+                centered = true;
+                frame.setLocationRelativeTo(null);
+            }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 菜单栏（Main 挂到 JFrame；菜单动作走下面四个方法，测试可直接调）
+    // ------------------------------------------------------------------
+
+    /** 悔棋（F2 同效）。 */
+    public void menuUndo() {
+        if (current != null) {
+            current.undo();
+        }
+    }
+
+    /** 新开局 / 换难度：回到选难度覆盖层（F1 同效）。 */
+    public void menuNewGame() {
+        if (current != null) {
+            current.backToChooser();
+        }
+    }
+
+    /** 回大厅（F3 / 右上角按钮同效）。 */
+    public void menuLeave() {
+        if (current != null) {
+            current.leaveToLobby();
+        }
+    }
+
+    /** 难度菜单：立即以该难度重开一局。 */
+    public void menuSetLevel(AiLevel newLevel) {
+        if (current != null) {
+            current.startGame(newLevel);
+        }
+    }
+
+    public JMenuBar buildMenuBar() {
+        JMenuItem undo = new JMenuItem("悔棋  (F2)");
+        undo.addActionListener(e -> menuUndo());
+        JMenuItem newGame = new JMenuItem("新开局 / 换难度  (F1)");
+        newGame.addActionListener(e -> menuNewGame());
+        JMenuItem leave = new JMenuItem("回大厅  (F3)");
+        leave.addActionListener(e -> menuLeave());
+
+        JMenu levels = new JMenu("难度");
+        ButtonGroup group = new ButtonGroup();
+        JRadioButtonMenuItem[] radios = new JRadioButtonMenuItem[AiLevel.values().length];
+        for (int i = 0; i < radios.length; i++) {
+            AiLevel l = AiLevel.values()[i];
+            radios[i] = new JRadioButtonMenuItem(l.label());
+            radios[i].addActionListener(e -> menuSetLevel(l));
+            group.add(radios[i]);
+            levels.add(radios[i]);
+        }
+
+        JMenu game = new JMenu("游戏");
+        game.add(undo);
+        game.add(newGame);
+        game.addSeparator();
+        game.add(leave);
+        game.addSeparator();
+        game.add(levels);
+
+        // 菜单展开时（menuSelected）同步可用性（大厅里没对局）和当前难度勾选
+        MenuListener sync = new MenuListener() {
+            @Override
+            public void menuSelected(MenuEvent e) {
+                GameHostPanel p = current;
+                boolean inGame = p != null && p.currentLevel() != null;
+                undo.setEnabled(inGame);
+                newGame.setEnabled(inGame);
+                leave.setEnabled(inGame);
+                levels.setEnabled(inGame);
+                if (inGame) {
+                    radios[p.currentLevel().ordinal()].setSelected(true);
+                }
+            }
+
+            @Override
+            public void menuDeselected(MenuEvent e) {
+            }
+
+            @Override
+            public void menuCanceled(MenuEvent e) {
+            }
+        };
+        game.addMenuListener(sync);
+        levels.addMenuListener(sync);
+
+        JMenuBar bar = new JMenuBar();
+        bar.add(game);
+        return bar;
     }
 }

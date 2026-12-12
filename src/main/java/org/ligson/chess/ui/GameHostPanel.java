@@ -84,21 +84,23 @@ public abstract class GameHostPanel extends BoardPanel {
                 if (e.getButton() != MouseEvent.BUTTON1) {
                     return;
                 }
-                if (lobbyBtn.contains(e.getX(), e.getY())) {
+                int[] p = toBoard(e.getX(), e.getY());   // 组件坐标 -> 棋盘设计坐标
+                if (lobbyBtn.contains(p[0], p[1])) {
                     leaveToLobby();
                 } else if (phase == Phase.CHOOSING) {
-                    onLevelClick(e.getX(), e.getY());
+                    onLevelClick(p[0], p[1]);
                 } else if (gameOver) {
-                    onOverClick(e.getX(), e.getY());
+                    onOverClick(p[0], p[1]);
                 } else {
-                    onPlayClick(e.getX(), e.getY());
+                    onPlayClick(p[0], p[1]);
                 }
             }
         });
         addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
-                updateHover(e.getX(), e.getY());
+                int[] p = toBoard(e.getX(), e.getY());
+                updateHover(p[0], p[1]);
             }
         });
         addKeyListener(new KeyAdapter() {
@@ -304,7 +306,11 @@ public abstract class GameHostPanel extends BoardPanel {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g.create();
+        Graphics2D raw = (Graphics2D) g.create();
+        raw.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        paintBackground(raw);                       // 木纹按组件坐标铺满整窗
+
+        Graphics2D g2 = boardGraphics(g);           // 以下全部棋盘设计坐标，窗口多大铺多大
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         paintBoardBase(g2, engine);
@@ -319,6 +325,7 @@ public abstract class GameHostPanel extends BoardPanel {
         }
         drawLobbyButton(g2, lobbyHot);
         g2.dispose();
+        raw.dispose();
     }
 
     /** 钩子：棋子之上的棋种私有绘制（五子棋连线红圈、围棋最后一手标记）。 */

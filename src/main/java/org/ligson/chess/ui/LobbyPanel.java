@@ -26,6 +26,7 @@ import java.util.Map;
 public class LobbyPanel extends JPanel {
 
     private static final int W = 760;
+    private final int designH;
     private static final int CARD_X = 60;
     private static final int CARD_W = 640;
     private static final int CARD_H = 150;
@@ -50,6 +51,7 @@ public class LobbyPanel extends JPanel {
         this.profiles = profiles;
         this.store = store;
         int h = TOP + games.size() * (CARD_H + CARD_GAP) + FOOTER_GAP;
+        designH = h;
         setPreferredSize(new Dimension(W, h));
         setBackground(new Color(43, 32, 20));
         setFocusable(true);
@@ -72,13 +74,15 @@ public class LobbyPanel extends JPanel {
                 if (e.getButton() != MouseEvent.BUTTON1) {
                     return;
                 }
-                onCardClick(e.getX(), e.getY());
+                int[] p = toBoard(e.getX(), e.getY());   // 组件坐标 -> 设计坐标
+                onCardClick(p[0], p[1]);
             }
         });
         addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
-                int h = buttonIndexAt(e.getX(), e.getY());
+                int[] p = toBoard(e.getX(), e.getY());
+                int h = buttonIndexAt(p[0], p[1]);
                 if (h != hover) {
                     hover = h;
                     repaint();
@@ -138,10 +142,15 @@ public class LobbyPanel extends JPanel {
     // 绘制
     // ------------------------------------------------------------------
 
+    /** 组件坐标 -> 大厅设计坐标。 */
+    private int[] toBoard(int x, int y) {
+        return BoardFit.toBoard(getWidth(), getHeight(), W, designH, x, y);
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g.create();
+        Graphics2D g2 = BoardFit.graphics(g, getWidth(), getHeight(), W, designH);
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         g2.setColor(Color.WHITE);
@@ -157,7 +166,7 @@ public class LobbyPanel extends JPanel {
 
         g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
         g2.setColor(new Color(160, 145, 120));
-        drawCentered(g2, "对局中随时 F3 或右上角按钮回大厅 · 离开时可保存进度，回来接着玩", getHeight() - 26);
+        drawCentered(g2, "对局中随时 F3 / 菜单回大厅 · 离开时可保存进度，回来接着玩", designH - 26);
         g2.dispose();
     }
 

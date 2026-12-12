@@ -232,7 +232,7 @@ public class XiangqiPanel extends GameHostPanel {
         g2.setFont(new Font("SansSerif", Font.BOLD, 12));
         for (int c = 0; c < XiangqiEngine.COLS; c++) {
             String top = String.valueOf(c + 1);
-            drawCentered(g2, top, px(0, c), py(0, 0) - 12);
+            drawCentered(g2, top, px(0, c), py(0, 0) - 18);   // 顶行棋子上沿 33，别蹭到
         }
         g2.setFont(new Font("Serif", Font.BOLD, 14));
         String[] cn = {"九", "八", "七", "六", "五", "四", "三", "二", "一"};
