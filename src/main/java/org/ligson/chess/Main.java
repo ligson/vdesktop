@@ -4,6 +4,7 @@ import org.ligson.chess.core.Profile;
 import org.ligson.chess.core.SessionStore;
 import org.ligson.chess.go.GoGame;
 import org.ligson.chess.gomoku.GomokuGame;
+import org.ligson.chess.mahjong.MahjongGame;
 import org.ligson.chess.ui.App;
 import org.ligson.chess.xiangqi.XiangqiGame;
 import org.ligson.chess.ui.JOptionPaneSavePrompt;
@@ -52,8 +53,10 @@ public class Main {
             profiles.put("gomoku", new Profile());   // 含 ~/.gomoku 老档案迁移
             profiles.put("go", new Profile(home.resolve("go-profile.properties")));
             profiles.put("xiangqi", new Profile(home.resolve("xiangqi-profile.properties")));
+            profiles.put("mahjong", new Profile(home.resolve("mahjong-profile.properties")));
 
-            App app = new App(List.of(new GomokuGame(), new GoGame(), new XiangqiGame()),
+            App app = new App(List.of(new GomokuGame(), new GoGame(), new XiangqiGame(),
+                            new MahjongGame()),
                     profiles, store, new JOptionPaneSavePrompt());
 
             JFrame frame = new JFrame("手谈 - 棋类对弈合集");

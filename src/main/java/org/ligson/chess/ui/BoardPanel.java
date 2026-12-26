@@ -248,7 +248,7 @@ public abstract class BoardPanel extends JPanel {
     }
 
     protected void drawCard(Graphics2D g2, Rectangle card) {
-        g2.setColor(new Color(45, 33, 20, 240));
+        g2.setColor(new Color(45, 33, 20));   // 不透明：牌河/亮牌别透进结算卡（麻将番种明细画在卡上）
         g2.fillRoundRect(card.x, card.y, card.width, card.height, 20, 20);
         g2.setColor(new Color(200, 180, 140));
         g2.setStroke(new BasicStroke(1.5f));
