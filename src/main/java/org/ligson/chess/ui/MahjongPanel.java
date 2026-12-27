@@ -138,6 +138,7 @@ public class MahjongPanel extends GameHostPanel {
     @Override
     protected void setPlaySpeed(double speed) {
         timer.setDelay(Math.max(120, (int) Math.round(TICK_MS / speed)));
+        SoundManager.setPlaybackSpeed(speed);
     }
 
     @Override

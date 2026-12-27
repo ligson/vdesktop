@@ -6,6 +6,7 @@ import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.FloatControl;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.Map;
@@ -24,6 +25,8 @@ public final class SoundManager {
     /** Background music is off by default because users often prefer a quiet table. */
     private static volatile boolean musicMuted = true;
     private static volatile BackgroundStyle backgroundStyle = BackgroundStyle.CALM;
+    /** Playback rate shared by voice and effects. 1.5x/2x shortens clips too. */
+    private static volatile double playbackSpeed = 1.0;
 
     private SoundManager() {
     }
@@ -112,6 +115,17 @@ public final class SoundManager {
         stopBackground();
     }
 
+    public static double playbackSpeed() {
+        return playbackSpeed;
+    }
+
+    public static void setPlaybackSpeed(double speed) {
+        double next = speed <= 1.0 ? 1.0 : speed <= 1.5 ? 1.5 : 2.0;
+        playbackSpeed = next;
+        applyPlaybackSpeed(background);
+        applyPlaybackSpeed(voice);
+    }
+
     public static void play(String gameId, Effect effect) {
         if (!enabled()) {
             return;
@@ -180,6 +194,7 @@ public final class SoundManager {
                 next.open(FORMAT, fallback, 0, fallback.length);
             }
             voice = next;
+            applyPlaybackSpeed(next);
             Clip active = next;
             active.addLineListener(e -> {
                 if (e.getType() == javax.sound.sampled.LineEvent.Type.STOP) {
@@ -212,6 +227,7 @@ public final class SoundManager {
                 clip = AudioSystem.getClip();
                 clip.open(FORMAT, fallback, 0, fallback.length);
             }
+            applyPlaybackSpeed(clip);
             Clip active = clip;
             active.addLineListener(e -> {
                 if (e.getType() == javax.sound.sampled.LineEvent.Type.STOP) {
@@ -236,6 +252,17 @@ public final class SoundManager {
             }
         } catch (Exception ignored) {
             return null;
+        }
+    }
+
+    private static void applyPlaybackSpeed(Clip clip) {
+        if (clip == null || playbackSpeed == 1.0) return;
+        try {
+            FloatControl rate = (FloatControl) clip.getControl(FloatControl.Type.SAMPLE_RATE);
+            float target = (float) (clip.getFormat().getSampleRate() * playbackSpeed);
+            rate.setValue(Math.max(rate.getMinimum(), Math.min(rate.getMaximum(), target)));
+        } catch (IllegalArgumentException | IllegalStateException ignored) {
+            // Some audio devices do not expose SAMPLE_RATE. The game remains playable.
         }
     }
 
