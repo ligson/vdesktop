@@ -42,6 +42,7 @@ public class GomokuPanel extends GameHostPanel {
         }
         notice = null;
         Stone placed = board().place(HUMAN, pos[0], pos[1]);
+        SoundManager.play("gomoku", SoundManager.Effect.PLACE);
         profile.recordHumanMove(board(), placed);
         System.out.println("第" + engine().moveCount() + "手: " + HUMAN.label()
                 + "棋 (" + (pos[0] + 1) + "," + (pos[1] + 1) + ")");
@@ -61,6 +62,7 @@ public class GomokuPanel extends GameHostPanel {
         // AI 只选不落，候选点颜色是 null —— 宿主补上颜色再落（历史/胜负判定要用）
         Stone placed = new Stone(AI_COLOR, chosen.row(), chosen.col());
         board().place(AI_COLOR, placed.row(), placed.col());
+        SoundManager.play("gomoku", SoundManager.Effect.PLACE);
         System.out.println("第" + engine().moveCount() + "手: " + AI_COLOR.label()
                 + "棋 (" + (placed.row() + 1) + "," + (placed.col() + 1) + ")");
         if (engine().moveCount() == 2) {
@@ -73,12 +75,14 @@ public class GomokuPanel extends GameHostPanel {
         winLine = board().winningLine(last);
         if (!winLine.isEmpty()) {
             gameOver = true;
+            SoundManager.play("gomoku", SoundManager.Effect.WIN);
             System.out.println(last.color().label() + "棋胜!");
             recordResult(last.color());
             return true;
         }
         if (board().isFull()) {
             gameOver = true;
+            SoundManager.play("gomoku", SoundManager.Effect.WIN);
             System.out.println("平局!");
             recordResult(null);
             return true;

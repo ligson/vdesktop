@@ -316,19 +316,16 @@ public abstract class BoardPanel extends JPanel {
         return new Rectangle(boardW - LOBBY_BTN - 10, 10, LOBBY_BTN, LOBBY_BTN);
     }
 
-    /** 右上角"回大厅"按钮（画一个小棋盘格）。 */
+    /** 右上角回大厅按钮。 */
     protected void drawLobbyButton(Graphics2D g2, boolean hot) {
         Rectangle b = lobbyButtonRect();
         g2.setColor(hot ? new Color(120, 85, 40, 235) : new Color(70, 50, 25, 200));
         g2.fillRoundRect(b.x, b.y, b.width, b.height, 10, 10);
         g2.setColor(hot ? new Color(255, 210, 120) : new Color(200, 180, 140));
         g2.drawRoundRect(b.x, b.y, b.width, b.height, 10, 10);
-        int step = (b.width - 12) / 3;
-        int x0 = b.x + 6;
-        int y0 = b.y + 6;
-        for (int i = 0; i <= 3; i++) {
-            g2.drawLine(x0, y0 + i * step, x0 + 3 * step, y0 + i * step);
-            g2.drawLine(x0 + i * step, y0, x0 + i * step, y0 + 3 * step);
-        }
+        g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+        String text = "大厅";
+        int tw = g2.getFontMetrics().stringWidth(text);
+        g2.drawString(text, b.x + (b.width - tw) / 2, b.y + 23);
     }
 }

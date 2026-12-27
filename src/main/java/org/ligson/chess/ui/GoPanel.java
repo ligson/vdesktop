@@ -60,6 +60,7 @@ public class GoPanel extends GameHostPanel {
             notice("自杀着 —— 落子无气");
             return;
         }
+        SoundManager.play("go", captured > 0 ? SoundManager.Effect.CAPTURE : SoundManager.Effect.PLACE);
         if (captured > 0) {
             notice = "提掉 " + captured + " 子!";
         }
@@ -76,6 +77,7 @@ public class GoPanel extends GameHostPanel {
         if (m != null) {
             int cap = g.play(AI_COLOR, m.row(), m.col());
             if (cap >= 0) {
+                SoundManager.play("go", cap > 0 ? SoundManager.Effect.CAPTURE : SoundManager.Effect.PLACE);
                 System.out.println("第" + g.moveCount() + "手: " + AI_COLOR.label()
                         + "棋 (" + (m.row() + 1) + "," + (m.col() + 1) + ")");
                 if (cap > 0) {
@@ -102,6 +104,7 @@ public class GoPanel extends GameHostPanel {
             return;
         }
         go().pass(HUMAN);
+        SoundManager.play("go", SoundManager.Effect.PASS);
         notice = "你 pass 了";
         if (go().isOver()) {
             finishGame();

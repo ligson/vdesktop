@@ -61,6 +61,8 @@ public class MahjongEngine implements GameEngine {
     private static final int WALL_SIZE = 136;
     private static final int DEAL = 13;
     public static final int FAN_GATE = 8;
+    private final int fanGate;
+    private final MahjongRuleSet ruleSet;
 
     // ------------------------------------------------------------------
     // 状态
@@ -103,6 +105,21 @@ public class MahjongEngine implements GameEngine {
 
     @SuppressWarnings("unchecked")
     public MahjongEngine() {
+        this(MahjongRuleSet.FAN_8);
+    }
+
+    public MahjongEngine(int fanGate) {
+        this(ruleForGate(fanGate));
+    }
+
+    public MahjongEngine(MahjongRuleSet ruleSet) {
+        if (ruleSet == null) throw new IllegalArgumentException("玩法不能为空");
+        this.ruleSet = ruleSet;
+        int fanGate = ruleSet.fanGate();
+        if (fanGate != 0 && fanGate != 3 && fanGate != 5 && fanGate != 8) {
+            throw new IllegalArgumentException("起和番数必须是 0、3、5 或 8");
+        }
+        this.fanGate = fanGate;
         for (int s = 0; s < 4; s++) {
             hands[s] = new Hand();
             melds[s] = new ArrayList<>();
@@ -111,6 +128,19 @@ public class MahjongEngine implements GameEngine {
         seed = new Random().nextLong() & 0x7fff_ffff_ffff_ffffL;
         deal();
     }
+
+    private static MahjongRuleSet ruleForGate(int fanGate) {
+        for (MahjongRuleSet rule : MahjongRuleSet.values()) {
+            if (rule.fanGate() == fanGate) return rule;
+        }
+        throw new IllegalArgumentException("起和番数必须是 0、3、5 或 8");
+    }
+
+    public int fanGate() {
+        return fanGate;
+    }
+
+    public MahjongRuleSet ruleSet() { return ruleSet; }
 
     // ------------------------------------------------------------------
     // 查询
@@ -224,6 +254,17 @@ public class MahjongEngine implements GameEngine {
         return FanScorer.score(ctx).total();
     }
 
+    /** 牌型是否已经组成和牌结构，不考虑国标 8 番门槛。 */
+    public boolean tsumoShape(int seat) {
+        if (phase != Phase.WAIT_DISCARD || drawnTile < 0) {
+            return false;
+        }
+        WinContext ctx = new WinContext(hands[seat].counts(), melds[seat], drawnTile,
+                true, false, drawnIsSupplement, firstDrawFlag, seaBottomFlag,
+                seatWind(seat), Tile.WIND_E);
+        return FanScorer.hasWinningShape(ctx);
+    }
+
     /** 点和番数（0 = 不能和/不够番）。 */
     public int winOn(int seat, int tile) {
         return winOn(seat, tile, false);
@@ -237,6 +278,19 @@ public class MahjongEngine implements GameEngine {
         return FanScorer.score(ctx).total();
     }
 
+    /** 点和牌型是否成立，不考虑国标 8 番门槛。 */
+    public boolean winShapeOn(int seat, int tile) {
+        int[] c = hands[seat].counts().clone();
+        c[tile]++;
+        WinContext ctx = new WinContext(c, melds[seat], tile, false, false,
+                false, false, false, seatWind(seat), Tile.WIND_E);
+        return FanScorer.hasWinningShape(ctx);
+    }
+
+    private boolean canWin(int seat, int tile) {
+        return winShapeOn(seat, tile) && winOn(seat, tile) >= fanGate;
+    }
+
     /** 鸣牌选项（WAIT_CLAIM，对着 lastDiscardTile）。 */
     public List<Claim> claimOptions(int seat) {
         List<Claim> opts = new ArrayList<>();
@@ -244,7 +298,7 @@ public class MahjongEngine implements GameEngine {
             return opts;
         }
         int t = lastDiscardTile;
-        if (winOn(seat, t) >= FAN_GATE) {
+        if (canWin(seat, t)) {
             opts.add(Claim.WIN);
         }
         if (hands[seat].count(t) == 3) {
@@ -262,7 +316,7 @@ public class MahjongEngine implements GameEngine {
         if (phase != Phase.WAIT_DISCARD) {
             return opts;
         }
-        if (tsumoFans(seat) >= FAN_GATE) {
+        if (tsumoShape(seat) && tsumoFans(seat) >= fanGate) {
             opts.add(new OwnOption(Move.TSUMO, drawnTile));
         }
         for (int t = 0; t < Tile.KINDS; t++) {
@@ -287,7 +341,7 @@ public class MahjongEngine implements GameEngine {
         if (phase != Phase.ROB_WINDOW || seat == pendingRobSeat) {
             return opts;
         }
-        if (winOn(seat, pendingRobTile, true) >= FAN_GATE) {
+        if (winShapeOn(seat, pendingRobTile) && winOn(seat, pendingRobTile, true) >= fanGate) {
             opts.add(Claim.WIN);
         }
         return opts;
@@ -564,7 +618,7 @@ public class MahjongEngine implements GameEngine {
     @Override
     public List<String> historyTokens() {
         List<String> out = new ArrayList<>();
-        out.add("#" + seed);
+        out.add("#" + seed + ";rule=" + ruleSet.name());
         for (Event e : events) {
             out.add(e.token());
         }
@@ -574,7 +628,9 @@ public class MahjongEngine implements GameEngine {
     @Override
     public void restore(List<String> tokens) {
         reset();
-        seed = Long.parseLong(tokens.get(0).substring(1));
+        String header = tokens.get(0).substring(1);
+        int separator = header.indexOf(';');
+        seed = Long.parseLong(separator < 0 ? header : header.substring(0, separator));
         deal();
         for (int i = 1; i < tokens.size(); i++) {
             String next = i + 1 < tokens.size() ? tokens.get(i + 1) : null;

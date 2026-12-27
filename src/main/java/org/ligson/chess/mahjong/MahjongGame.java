@@ -24,7 +24,7 @@ public class MahjongGame implements Game {
 
     @Override
     public String tagline() {
-        return "国标打法 · 不能吃 · 八番起和";
+        return "默认无吃无番推倒胡 · 可选择其他玩法";
     }
 
     @Override

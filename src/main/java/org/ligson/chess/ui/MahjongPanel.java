@@ -7,6 +7,7 @@ import org.ligson.chess.core.SessionStore;
 import org.ligson.chess.mahjong.MahjongAi;
 import org.ligson.chess.mahjong.MahjongEngine;
 import org.ligson.chess.mahjong.MahjongGame;
+import org.ligson.chess.mahjong.MahjongRuleSet;
 import org.ligson.chess.mahjong.Meld;
 import org.ligson.chess.mahjong.Shanten;
 import org.ligson.chess.mahjong.Tile;
@@ -16,10 +17,12 @@ import org.ligson.chess.mahjong.fan.FanScorer;
 import org.ligson.chess.model.StoneColor;
 
 import javax.swing.Timer;
+import javax.swing.JOptionPane;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GradientPaint;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.KeyAdapter;
@@ -76,6 +79,11 @@ public class MahjongPanel extends GameHostPanel {
     private boolean aiDrew;
     private boolean recorded;
     private int barHot = -1;
+    /** Default local rules: 无吃无番推倒胡, shape alone is enough to win. */
+    private MahjongRuleSet ruleSet = MahjongRuleSet.LOCAL_PUSH_OVER;
+    private boolean autoPlay;
+    private int declinedWinTile = -1;
+    private boolean listenPrompt;
 
     public MahjongPanel(App app, SessionStore store, Profile profile) {
         super(new MahjongGame(), profile, store, app);
@@ -120,6 +128,69 @@ public class MahjongPanel extends GameHostPanel {
 
     private MahjongAi bot() {
         return (MahjongAi) ai;
+    }
+
+    @Override
+    protected org.ligson.chess.core.GameEngine createEngine() {
+        return new MahjongEngine(ruleSet);
+    }
+
+    @Override
+    protected void setPlaySpeed(double speed) {
+        timer.setDelay(Math.max(120, (int) Math.round(TICK_MS / speed)));
+    }
+
+    @Override
+    protected boolean onChooserClick(int x, int y) {
+        if (y >= 660 && y <= 705 && x >= 410 && x <= 586) {
+            JOptionPane.showMessageDialog(this,
+                    ruleSet.label() + "\n\n" + ruleSet.description()
+                            + "\n庄家胡牌连庄，庄家输牌轮下一家。流局无人赔钱。",
+                    "玩法说明 · " + ruleSet.label(), JOptionPane.INFORMATION_MESSAGE);
+            return true;
+        }
+        if (y < 600 || y > 650) {
+            return false;
+        }
+        MahjongRuleSet[] rules = MahjongRuleSet.values();
+        for (int i = 0; i < rules.length; i++) {
+            int left = 168 + i * 132;
+            if (x >= left && x <= left + 112) {
+                ruleSet = rules[i];
+                repaint();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected void drawChooserExtras(Graphics2D g2) {
+        g2.setFont(new Font("SansSerif", Font.BOLD, 15));
+        g2.setColor(new Color(255, 235, 195));
+        drawCentered(g2, "选择玩法", boardW() / 2, 592);
+        MahjongRuleSet[] rules = MahjongRuleSet.values();
+        for (int i = 0; i < rules.length; i++) {
+            int x = 168 + i * 132;
+            boolean selected = ruleSet == rules[i];
+            g2.setColor(selected ? new Color(145, 100, 42, 245) : new Color(45, 75, 58, 235));
+            g2.fillRoundRect(x, 604, 112, 42, 12, 12);
+            g2.setColor(selected ? new Color(255, 220, 140) : new Color(190, 220, 202));
+            g2.drawRoundRect(x, 604, 112, 42, 12, 12);
+            g2.setColor(Color.WHITE);
+            drawCentered(g2, rules[i].label(), x + 56, 630);
+        }
+        g2.setColor(new Color(45, 75, 58, 235));
+        g2.fillRoundRect(410, 660, 176, 42, 12, 12);
+        g2.setColor(new Color(190, 220, 202));
+        g2.drawRoundRect(410, 660, 176, 42, 12, 12);
+        g2.setColor(Color.WHITE);
+        drawCentered(g2, "查看玩法说明", 498, 686);
+    }
+
+    @Override
+    protected String chooserTitle() {
+        return "选择难度与玩法";
     }
 
     private static String seatName(int s) {
@@ -180,6 +251,11 @@ public class MahjongPanel extends GameHostPanel {
 
     @Override
     void resume(SavedSession session) {
+        if (session != null && session.tokens() != null && !session.tokens().isEmpty()) {
+            String header = session.tokens().get(0);
+            int marker = header.indexOf(";rule=");
+            if (marker >= 0) ruleSet = MahjongRuleSet.fromId(header.substring(marker + 6));
+        }
         super.resume(session);
         recorded = mj().isOver();             // 恢复的就是终局存档时别再记一遍战绩
     }
@@ -188,6 +264,9 @@ public class MahjongPanel extends GameHostPanel {
     protected void onGameReset() {
         selectedTile = -1;
         aiDrew = false;
+        autoPlay = false;
+        declinedWinTile = -1;
+        listenPrompt = false;
         barHot = -1;
         barKey = "";
         infoKey = "";
@@ -246,6 +325,8 @@ public class MahjongPanel extends GameHostPanel {
         switch (e.phase()) {
             case WAIT_DRAW -> {
                 e.beginTurn();
+                // 摸牌只播放轻提示音，牌名播报只在真正打出牌时播放，避免两段人声重叠。
+                SoundManager.play("mahjong", SoundManager.Effect.DRAW);
                 if (e.isOver()) {
                     finishGameOver();
                     return;
@@ -256,17 +337,31 @@ public class MahjongPanel extends GameHostPanel {
             }
             case WAIT_DISCARD -> {
                 if (e.turnSeat() == 0) {
+                    if (autoPlay) {
+                        List<MahjongEngine.OwnOption> options = e.ownOptions(0);
+                        boolean winPrompt = options.stream().anyMatch(o ->
+                                o.kind() == MahjongEngine.Move.TSUMO && o.tile() != declinedWinTile);
+                        boolean kongPrompt = options.stream().anyMatch(o ->
+                                o.kind() != MahjongEngine.Move.TSUMO);
+                        if (!winPrompt && !kongPrompt) {
+                            autoDiscardHuman(e);
+                        }
+                    }
                     return;                   // 等人类点牌
                 }
                 if (aiDrew) {
                     aiDrew = false;
                     aiOwn(e, e.turnSeat());
                 } else {
-                    e.discard(bot().decideDiscard(e, e.turnSeat()));
+                    int tile = bot().decideDiscard(e, e.turnSeat());
+                    e.discard(tile);
+                    SoundManager.playMahjongTile(tile, true);
                 }
             }
             case WAIT_CLAIM -> {
-                if (humanClaimOptions(e).isEmpty()) {
+                boolean humanShape = e.lastDiscardSeat() != 0
+                        && e.winShapeOn(0, e.lastDiscardTile());
+                if (humanClaimOptions(e).isEmpty() && !humanShape && !listenPrompt) {
                     resolveClaimsWindow(e, null);
                 }                             // 有你的选项 -> 动作条挂起等点击
             }
@@ -284,14 +379,33 @@ public class MahjongPanel extends GameHostPanel {
         List<MahjongEngine.OwnOption> opts = e.ownOptions(seat);
         MahjongEngine.OwnOption o = bot().decideOwn(e, seat, opts);
         if (o == null) {
-            e.discard(bot().decideDiscard(e, seat));
+            int tile = bot().decideDiscard(e, seat);
+            e.discard(tile);
+            SoundManager.playMahjongTile(tile, true);
         } else {
             switch (o.kind()) {
-                case TSUMO -> e.tsumoWin();
-                case KONG_CLOSED -> e.declareClosedKong(o.tile());
-                case KONG_ADDED -> e.declareAddedKong(o.tile());
+                case TSUMO -> {
+                    e.tsumoWin();
+                    SoundManager.play("mahjong", SoundManager.Effect.HU);
+                }
+                case KONG_CLOSED -> {
+                    e.declareClosedKong(o.tile());
+                    SoundManager.play("mahjong", SoundManager.Effect.KONG);
+                }
+                case KONG_ADDED -> {
+                    e.declareAddedKong(o.tile());
+                    SoundManager.play("mahjong", SoundManager.Effect.KONG);
+                }
             }
         }
+    }
+
+    private void autoDiscardHuman(MahjongEngine e) {
+        int tile = bot().decideDiscard(e, 0);
+        e.discard(tile);
+        SoundManager.speakMahjongTile(tile);
+        declinedWinTile = -1;
+        repaint();
     }
 
     /** 人类打出的一张（两段式点选）。 */
@@ -312,7 +426,10 @@ public class MahjongPanel extends GameHostPanel {
                 int kind = handKinds.get(i);
                 if (selectedTile == kind) {
                     e.discard(kind);
+                    SoundManager.speakMahjongTile(kind);
                     selectedTile = -1;
+                    declinedWinTile = -1;
+                    listenPrompt = isHumanTenpaiAfterDiscard(e);
                     infoKey = "";
                 } else {
                     selectedTile = kind;
@@ -343,6 +460,9 @@ public class MahjongPanel extends GameHostPanel {
             map.put(0, human);
         }
         e.resolveClaims(map);
+        if (listenPrompt && human == null && e.lastDiscardSeat() == 0) {
+            listenPrompt = false;
+        }
         repaint();
     }
 
@@ -405,23 +525,33 @@ public class MahjongPanel extends GameHostPanel {
     }
 
     private void drawFelt(Graphics2D g2) {
-        g2.setColor(new Color(0x2A, 0x6A, 0x4C));
+        g2.setPaint(new GradientPaint(140, 78, new Color(0x36, 0x7C, 0x58),
+                856, 778, new Color(0x1C, 0x4D, 0x39)));
         g2.fillRoundRect(140, 78, 716, 700, 28, 28);
-        g2.setColor(new Color(0x1E, 0x4E, 0x38));
+        g2.setColor(new Color(0x13, 0x3C, 0x2D));
         g2.setStroke(new java.awt.BasicStroke(3f));
         g2.drawRoundRect(140, 78, 716, 700, 28, 28);
-        g2.setColor(new Color(255, 255, 255, 26));
+        g2.setColor(new Color(255, 255, 255, 34));
         g2.drawRoundRect(148, 86, 700, 684, 24, 24);
+        g2.setColor(new Color(255, 255, 255, 14));
+        g2.fillRoundRect(164, 102, 668, 652, 20, 20);
     }
 
     private void drawSeatLabels(Graphics2D g2, MahjongEngine e) {
-        g2.setFont(new Font("SansSerif", Font.BOLD, 15));
-        int[][] pos = {{HAND_X, HAND_Y - 10}, {938, 302}, {240, 36}, {16, 302}};
+        g2.setFont(new Font("SansSerif", Font.BOLD, 14));
+        int[][] pos = {{470, 748}, {776, 334}, {470, 104}, {190, 334}};
         for (int s = 0; s < 4; s++) {
             boolean turn = e.turnSeat() == s && e.phase() != MahjongEngine.Phase.OVER
                     && phase() == Phase.PLAYING;
-            g2.setColor(turn ? new Color(255, 210, 120) : new Color(230, 220, 200, 200));
-            g2.drawString(s == 0 ? "东 · 你" : SEAT_NAMES[s], pos[s][0], pos[s][1]);
+            String label = s == 0 ? "东家 · 你" : SEAT_NAMES[s] + "家";
+            int width = g2.getFontMetrics().stringWidth(label) + 24;
+            int x = pos[s][0] - width / 2;
+            int y = pos[s][1] - 20;
+            g2.setColor(turn ? new Color(116, 82, 32, 235) : new Color(12, 54, 39, 220));
+            g2.fillRoundRect(x, y, width, 28, 14, 14);
+            g2.setColor(turn ? new Color(255, 220, 140) : new Color(190, 220, 202));
+            g2.drawRoundRect(x, y, width, 28, 14, 14);
+            g2.drawString(label, pos[s][0] - g2.getFontMetrics().stringWidth(label) / 2, y + 19);
         }
     }
 
@@ -571,7 +701,10 @@ public class MahjongPanel extends GameHostPanel {
         drawCentered(g2, "東 家", cx, box.y + 24);
         g2.setFont(new Font("SansSerif", Font.BOLD, 22));
         g2.setColor(Color.WHITE);
-        drawCentered(g2, "余墙 " + e.wallRemaining(), cx, box.y + 54);
+        String wallText = e.wallRemaining() == 0 && !e.isOver()
+                ? "余墙 0 · 末张待处理"
+                : "余墙 " + e.wallRemaining();
+        drawCentered(g2, e.wallGame() ? "荒牌流局" : wallText, cx, box.y + 54);
         g2.setFont(new Font("SansSerif", Font.PLAIN, 13));
         if (e.phase() != MahjongEngine.Phase.OVER && phase() == Phase.PLAYING) {
             g2.setColor(e.turnSeat() == 0 ? new Color(255, 210, 120)
@@ -631,6 +764,13 @@ public class MahjongPanel extends GameHostPanel {
         switch (e.phase()) {
             case WAIT_DISCARD -> {
                 if (e.turnSeat() == 0) {
+                    if (!autoPlay && isHumanTenpai(e)) {
+                        entries.add(new BarEntry("听牌自动打", false, () -> {
+                            autoPlay = true;
+                            notice("已听牌，后续自动出牌");
+                            repaint();
+                        }));
+                    }
                     for (MahjongEngine.OwnOption o : e.ownOptions(0)) {
                         switch (o.kind()) {
                             case TSUMO -> entries.add(new BarEntry(
@@ -658,17 +798,54 @@ public class MahjongPanel extends GameHostPanel {
                         }
                     }
                 }
+                    if (e.ownOptions(0).stream().anyMatch(o ->
+                            o.kind() == MahjongEngine.Move.TSUMO && o.tile() != declinedWinTile)) {
+                        entries.add(new BarEntry("不和", true, () -> {
+                            declinedWinTile = e.drawnTile();
+                            if (autoPlay) {
+                                autoDiscardHuman(mj());
+                            } else {
+                                repaint();
+                            }
+                        }));
+                    }
             }
             case WAIT_CLAIM -> {
+                if (listenPrompt && e.lastDiscardSeat() == 0) {
+                    entries.add(new BarEntry("听牌", false, () -> {
+                        autoPlay = true;
+                        listenPrompt = false;
+                        notice("已听牌，后续自动出牌");
+                        resolveClaimsWindow(mj(), null);
+                    }));
+                    entries.add(new BarEntry("暂不听", true, () -> {
+                        listenPrompt = false;
+                        resolveClaimsWindow(mj(), null);
+                    }));
+                }
+                if (e.lastDiscardSeat() != 0 && e.winShapeOn(0, e.lastDiscardTile())
+                        && humanClaimOptions(e).isEmpty()) {
+                    entries.add(new BarEntry("牌型成立但番数不足", true, () ->
+                            resolveClaimsWindow(mj(), null)));
+                }
                 for (MahjongEngine.Claim c : humanClaimOptions(e)) {
                     switch (c) {
                         case WIN -> entries.add(new BarEntry(
                                 "和 " + e.winOn(0, e.lastDiscardTile()) + " 番", false,
-                                () -> resolveClaimsWindow(mj(), MahjongEngine.Claim.WIN)));
+                                () -> {
+                                    resolveClaimsWindow(mj(), MahjongEngine.Claim.WIN);
+                                    SoundManager.play("mahjong", SoundManager.Effect.HU);
+                                }));
                         case KONG_OPEN -> entries.add(new BarEntry("明杠", false,
-                                () -> resolveClaimsWindow(mj(), MahjongEngine.Claim.KONG_OPEN)));
+                                () -> {
+                                    resolveClaimsWindow(mj(), MahjongEngine.Claim.KONG_OPEN);
+                                    SoundManager.play("mahjong", SoundManager.Effect.KONG);
+                                }));
                         case PON -> entries.add(new BarEntry("碰", false,
-                                () -> resolveClaimsWindow(mj(), MahjongEngine.Claim.PON)));
+                                () -> {
+                                    resolveClaimsWindow(mj(), MahjongEngine.Claim.PON);
+                                    SoundManager.play("mahjong", SoundManager.Effect.PON);
+                                }));
                     }
                 }
                 if (!entries.isEmpty()) {
@@ -702,7 +879,9 @@ public class MahjongPanel extends GameHostPanel {
     @Override
     protected String statusText() {
         MahjongEngine e = mj();
-        StringBuilder sb = new StringBuilder("余墙 " + e.wallRemaining());
+        StringBuilder sb = new StringBuilder(e.wallRemaining() == 0 && !e.isOver()
+                ? "余墙 0 · 末张待处理" : "余墙 " + e.wallRemaining());
+        sb.append(" · ").append(e.ruleSet().label());
         if (phase() == Phase.PLAYING && !e.isOver()) {
             sb.append(e.turnSeat() == 0 ? " · 你的回合" : " · " + seatName(e.turnSeat()));
             if (e.turnSeat() == 0) {
@@ -710,6 +889,14 @@ public class MahjongPanel extends GameHostPanel {
                 if (info != null) {
                     sb.append(" · ").append(info);
                 }
+                if (e.tsumoShape(0) && e.tsumoFans(0) < e.fanGate()) {
+                    sb.append(" · 牌型已成，未满" + e.fanGate() + "番");
+                }
+            }
+            if (e.phase() == MahjongEngine.Phase.WAIT_CLAIM && e.lastDiscardSeat() != 0
+                    && e.winShapeOn(0, e.lastDiscardTile())
+                    && e.winOn(0, e.lastDiscardTile()) < e.fanGate()) {
+                sb.append(" · 牌型成立，未达到" + e.fanGate() + "番");
             }
         }
         return sb.toString();
@@ -765,7 +952,7 @@ public class MahjongPanel extends GameHostPanel {
             c[w]++;
             WinContext ctx = new WinContext(c, e.melds(0), w, false, false, false,
                     false, false, MahjongEngine.seatWind(0), Tile.WIND_E);
-            if (FanScorer.score(ctx).total() >= MahjongEngine.FAN_GATE) {
+            if (FanScorer.score(ctx).total() >= e.fanGate()) {
                 waits.add(w);
                 live += 4 - usedVisible(e, w);
             }
@@ -778,6 +965,20 @@ public class MahjongPanel extends GameHostPanel {
             sb.append(Tile.of(w).token()).append(' ');
         }
         return sb.append("· 进张 ").append(live).toString();
+    }
+
+    private boolean isHumanTenpai(MahjongEngine e) {
+        return e.phase() == MahjongEngine.Phase.WAIT_DISCARD
+                && e.turnSeat() == 0
+                && handInfo(e) != null
+                && handInfo(e).startsWith("听牌");
+    }
+
+    private boolean isHumanTenpaiAfterDiscard(MahjongEngine e) {
+        return e.phase() == MahjongEngine.Phase.WAIT_CLAIM
+                && e.lastDiscardSeat() == 0
+                && handInfo(e) != null
+                && handInfo(e).startsWith("听牌");
     }
 
     /** 牌河 + 副露里已见张数（含自己手里的）。 */
@@ -818,7 +1019,7 @@ public class MahjongPanel extends GameHostPanel {
     protected String overSub() {
         MahjongEngine e = mj();
         if (e.wallGame()) {
-            return "墙尽 · 无人和牌";
+            return "荒牌流局 · 墙尽 · 无人和牌";
         }
         String how = e.winTsumo() ? "自摸"
                 : "荣和 · 放炮 " + seatName(e.winDiscarder());

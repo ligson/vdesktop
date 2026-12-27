@@ -216,8 +216,8 @@ class AppTest {
                 fake);
 
         JMenuBar bar = a.buildMenuBar();
-        assertEquals(2, bar.getMenuCount());
-        JMenu help = bar.getMenu(1);
+        assertEquals(4, bar.getMenuCount());
+        JMenu help = bar.getMenu(3);
         assertEquals("帮助", help.getText());
         assertEquals(2, help.getMenuComponentCount());
         assertEquals("检查更新…", ((JMenuItem) help.getMenuComponent(0)).getText());

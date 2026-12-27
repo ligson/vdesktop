@@ -118,6 +118,7 @@ public class XiangqiPanel extends GameHostPanel {
         notice = null;
         profile.recordZone(XiangqiEngine.ROWS, new Stone(HUMAN, m.tr(), m.tc()));
         g.move(m);
+        SoundManager.play("xiangqi", m.captured() == null ? SoundManager.Effect.PLACE : SoundManager.Effect.CAPTURE);
         if (m.captured() != null) {
             notice = "吃掉你的" + charOf(m.captured());
         } else if (g.inCheck(m.piece().color().opposite())) {
@@ -140,6 +141,7 @@ public class XiangqiPanel extends GameHostPanel {
         }
         XMove mv = XiangqiEngine.decode(s);
         Move m = g.move(mv);
+        SoundManager.play("xiangqi", m.captured() == null ? SoundManager.Effect.PLACE : SoundManager.Effect.CAPTURE);
         if (g.moveCount() == 2) {
             Move first = g.firstMove();
             profile.recordOpening(new Stone(null, first.fr(), first.fc()),

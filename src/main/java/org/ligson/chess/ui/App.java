@@ -9,6 +9,8 @@ import org.ligson.chess.update.GitHubUpdateService;
 import org.ligson.chess.update.UpdateService;
 
 import javax.swing.ButtonGroup;
+import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
@@ -237,8 +239,59 @@ public class App extends JPanel {
         help.add(checkUpdates);
         help.add(about);
 
+        JMenu sound = new JMenu("声音");
+        JCheckBoxMenuItem soundOn = new JCheckBoxMenuItem("音效", !SoundManager.isMuted());
+        soundOn.addActionListener(e -> SoundManager.setMuted(!soundOn.isSelected()));
+        JCheckBoxMenuItem musicOn = new JCheckBoxMenuItem("背景音", !SoundManager.isMusicMuted());
+        musicOn.addActionListener(e -> {
+            SoundManager.setMusicMuted(!musicOn.isSelected());
+            if (musicOn.isSelected() && current != null) {
+                SoundManager.startBackground(current.game().id());
+            }
+        });
+        sound.add(soundOn);
+        sound.add(musicOn);
+        sound.addSeparator();
+        JMenu backgroundStyles = new JMenu("背景风格");
+        ButtonGroup backgroundGroup = new ButtonGroup();
+        for (SoundManager.BackgroundStyle style : SoundManager.BackgroundStyle.values()) {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(style.label(),
+                    SoundManager.backgroundStyle() == style && !SoundManager.isMusicMuted());
+            item.addActionListener(e -> {
+                if (style == SoundManager.BackgroundStyle.CUSTOM) {
+                    SoundManager.setBackgroundStyle(style);
+                } else {
+                    SoundManager.setBackgroundStyle(style);
+                }
+                musicOn.setSelected(true);
+                if (current != null) {
+                    SoundManager.startBackground(current.game().id());
+                }
+            });
+            backgroundGroup.add(item);
+            backgroundStyles.add(item);
+        }
+        sound.add(backgroundStyles);
+
+        JMenu speed = new JMenu("速度");
+        ButtonGroup speedGroup = new ButtonGroup();
+        double[] speeds = {1.0, 1.5, 2.0};
+        for (double value : speeds) {
+            String label = value == 1.0 ? "1×" : value == 1.5 ? "1.5×" : "2×";
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(label, value == 1.0);
+            item.addActionListener(e -> {
+                if (current != null) {
+                    current.setPlaySpeed(value);
+                }
+            });
+            speedGroup.add(item);
+            speed.add(item);
+        }
+
         JMenuBar bar = new JMenuBar();
         bar.add(game);
+        bar.add(sound);
+        bar.add(speed);
         bar.add(help);
         return bar;
     }

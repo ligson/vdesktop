@@ -178,4 +178,16 @@ class FanRulesTest {
             assertEquals(0, sum);
         }
     }
+
+    @Test
+    void distinguishesWinningShapeFromEightFanGate() {
+        int[] c = Hand.parse("1m", "2m", "3m", "4m", "5m", "6m",
+                "7m", "8m", "9m", "2p", "3p", "4p", "5s").counts();
+        int win = Tile.parseId("5s");
+        c[win]++;
+        WinContext ctx = new WinContext(c, List.of(), win, false,
+                false, false, false, false, Tile.WIND_E, Tile.WIND_E);
+        assertTrue(FanScorer.hasWinningShape(ctx));
+        assertTrue(FanScorer.score(ctx).total() >= MahjongEngine.FAN_GATE);
+    }
 }

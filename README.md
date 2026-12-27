@@ -5,7 +5,7 @@
 **棋类对弈合集 · 与 AI 手谈**
 
 纯 Java Swing 绘制，零运行时依赖，双击即玩的免安装原生应用。
-当前收录：**五子棋** 15×15、**围棋** 19×19 与 **中国象棋**，各三档 AI，高级 AI 会随对局学习你的棋风、自动进化。
+当前收录：**五子棋** 15×15、**围棋** 19×19、**中国象棋** 与 **中国麻将**，各三档 AI，高级 AI 会随对局学习你的棋风、自动进化。
 大厅随时切换棋种，离开时可保存进度，回来接着玩。
 
 [![Release](https://img.shields.io/github/v/release/ligson/vdesktop?label=release)](https://github.com/ligson/vdesktop/releases)
@@ -148,6 +148,27 @@ mvn test                     # 121 个测试
 原理：`jlink` 从 JDK 裁出只含 `java.base + java.desktop` 的精简运行时
 （strip + zip-9 压缩后约 48M），`jpackage` 用一个**原生启动器**把它和 jar
 一起打成 `.app` / `.dmg` / `.exe`。jpackage 不交叉编译，发版由 CI 双平台各打各的。
+
+## 声音配置
+
+应用自带轻量的默认背景循环和落子音效，不需要额外安装音频库。声音文件是可选的，放进
+`src/main/resources/audio/` 后会优先使用同名 WAV，缺少的文件继续使用内置合成音。
+
+```text
+audio/gomoku/background.wav       五子棋背景音
+audio/go/background.wav           围棋背景音
+audio/xiangqi/background.wav      象棋背景音
+audio/mahjong/background.wav      麻将背景音
+audio/mahjong/background-custom.wav  声音菜单里的自定义麻将背景音
+audio/mahjong/tile-8s.wav         摸到八条时的录音（可选）
+audio/mahjong/discard-8s.wav      打出八条时的录音（可选）
+```
+
+麻将牌文件名使用 `1m..9m`、`1p..9p`、`1s..9s`、`E/S/W/N/Z/F/B`。项目已内置 34 种中文牌名 WAV，
+例如 `discard-8s.wav` 就是打出八条时播放的“八条”录音。录音建议使用单声道 WAV 文件，用户也可以替换这些文件。
+
+声音菜单可以单独关闭音效或背景音，也可以在柔和、古典、自定义录音之间切换。临时关闭声音可在启动时加入
+`-Dshoutan.sound.muted=true`，只关闭背景音乐可使用 `-Dshoutan.sound.music.muted=true`。
 
 ## 项目结构
 

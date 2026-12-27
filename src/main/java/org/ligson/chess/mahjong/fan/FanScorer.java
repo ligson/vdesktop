@@ -55,6 +55,13 @@ public final class FanScorer {
         return best == null ? WinResult.empty() : best;
     }
 
+    /** Structural Hu check, independent of the MCR 8-fan gate. */
+    public static boolean hasWinningShape(WinContext ctx) {
+        Hand hand = new Hand(ctx.concealed());
+        return hand.isThirteenOrphans() || hand.isSevenPairs()
+                || !Decomposer.decompose(ctx.concealed()).isEmpty();
+    }
+
     private static WinResult scoreDecomp(WinContext ctx, Decomposition dec) {
         List<Hit> hits = new ArrayList<>();
         for (FanRule rule : FanRules.ALL) {

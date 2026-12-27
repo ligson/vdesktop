@@ -88,7 +88,9 @@ public abstract class GameHostPanel extends BoardPanel {
                 if (lobbyBtn.contains(p[0], p[1])) {
                     leaveToLobby();
                 } else if (phase == Phase.CHOOSING) {
-                    onLevelClick(p[0], p[1]);
+                    if (!onChooserClick(p[0], p[1])) {
+                        onLevelClick(p[0], p[1]);
+                    }
                 } else if (gameOver) {
                     onOverClick(p[0], p[1]);
                 } else {
@@ -159,9 +161,10 @@ public abstract class GameHostPanel extends BoardPanel {
     // ------------------------------------------------------------------
 
     protected void startGame(AiLevel newLevel) {
+        SoundManager.startBackground(game().id());
         level = newLevel;
         ai = game().newAi(newLevel, profile);
-        engine = game().newEngine();
+        engine = createEngine();
         resetState();
         store.delete(game().id());   // 新开局作废旧存档
         savedThisGame = false;
@@ -172,9 +175,10 @@ public abstract class GameHostPanel extends BoardPanel {
 
     /** 大厅"继续"：从存档重演进度接着玩。 */
     void resume(SavedSession session) {
+        SoundManager.startBackground(game().id());
         level = AiLevel.valueOf(session.level());
         ai = game().newAi(level, profile);
-        engine = game().newEngine();
+        engine = createEngine();
         engine.restore(session.tokens());
         gameOver = engine.isOver();
         notice = "已恢复上次进度";
@@ -187,7 +191,7 @@ public abstract class GameHostPanel extends BoardPanel {
 
     protected void backToChooser() {
         phase = Phase.CHOOSING;
-        engine = game().newEngine();
+        engine = createEngine();
         resetState();
         repaint();
         requestFocusInWindow();
@@ -223,6 +227,7 @@ public abstract class GameHostPanel extends BoardPanel {
                 store.delete(game().id());
             }
         }
+        SoundManager.stopBackground();
         app.toLobby();
     }
 
@@ -255,6 +260,18 @@ public abstract class GameHostPanel extends BoardPanel {
 
     /** 钩子：重置/悔棋后清棋种私有状态（五子棋的连线、围棋的标记等）。 */
     protected void onGameReset() {
+    }
+
+    protected GameEngine createEngine() {
+        return game().newEngine();
+    }
+
+    /** Optional controls below the shared difficulty buttons. */
+    protected boolean onChooserClick(int x, int y) {
+        return false;
+    }
+
+    protected void setPlaySpeed(double speed) {
     }
 
     /** 钩子：本棋种是否支持 pass（围棋 true）。 */
@@ -337,7 +354,7 @@ public abstract class GameHostPanel extends BoardPanel {
 
         g2.setColor(Color.WHITE);
         g2.setFont(new Font("SansSerif", Font.BOLD, 24));
-        String title = game().label() + " · 选择难度";
+        String title = game().label() + " · " + chooserTitle();
         int tw = g2.getFontMetrics().stringWidth(title);
         g2.drawString(title, (boardW() - tw) / 2, levelButtons[0].y - 40);
 
@@ -350,6 +367,7 @@ public abstract class GameHostPanel extends BoardPanel {
             String sub = i == AiLevel.ADVANCED.ordinal() ? stats : subs[i];
             drawLevelButton(g2, b, AiLevel.values()[i].label(), sub, i == hover);
         }
+        drawChooserExtras(g2);
     }
 
     /** 终局覆盖层：纱幕 + 居中卡片（结果 / 再来一局 / 换难度）。 */
@@ -370,7 +388,7 @@ public abstract class GameHostPanel extends BoardPanel {
         int sw = g2.getFontMetrics().stringWidth(sub);
         g2.drawString(sub, card.x + (CARD_W - sw) / 2, card.y + 80);
 
-        String[] names = {"再来一局", "换难度"};
+        String[] names = {"下一局", "换难度"};
         String[] subs = {"同难度重开 (R)", "回选择层 (F1)"};
         for (int i = 0; i < overButtons.length; i++) {
             drawButton(g2, overButtons[i], names[i], subs[i], i == hover);
@@ -385,6 +403,13 @@ public abstract class GameHostPanel extends BoardPanel {
 
     /** 钩子：选择层三个难度按钮的副注（高级那格会被战绩覆盖）。 */
     protected abstract String[] levelSubs();
+
+    protected void drawChooserExtras(Graphics2D g2) {
+    }
+
+    protected String chooserTitle() {
+        return "选择难度";
+    }
 
     /** 钩子：左下角状态条文案。 */
     protected abstract String statusText();
